@@ -3918,10 +3918,19 @@ async function openDetail(boekingId) {
   const adresVolledig = b.leveringsadres || [b.klant_adres, [b.klant_postcode, b.klant_gemeente].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const mapsUrl = adresVolledig ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresVolledig)}` : null;
   const adresOntleed = ontleedAdresVrijeTekst(adresVolledig);
-  // Voor het bewerkformulier: enkel het echte plaatsingsadres (b.leveringsadres),
-  // NIET de fallback naar het adres van de klant — anders zou "leeg = adres van
-  // de klant" bij het opslaan stilzwijgend veranderen in een hardgecodeerde kopie.
-  const kgAdresOntleed = ontleedAdresVoorFormulier(b.leveringsadres);
+  // Voor het bewerkformulier: start van het WERKELIJK actieve adres (zelfde
+  // als de read-only weergave hierboven, dus mét fallback naar het adres van
+  // de klant) — Jonas zag anders lege straat/postcode-velden staan zodra er
+  // geen eigen leveringsadres was, en typte dan enkel een gemeente in; die
+  // onvolledige combinatie (gemeente zonder postcode) kon bij het herladen
+  // niet meer correct ontleed worden en leek daardoor "niet opgeslagen". De
+  // checkbox hieronder bepaalt — net als bij een nieuwe boeking — expliciet
+  // of dit een eigen adres is of gewoon het adres van de klant moet blijven
+  // volgen (dan slaat Opslaan leveringsadres = null op).
+  const kgHeeftEigenAdres = !!b.leveringsadres;
+  const kgAdresOntleed = kgHeeftEigenAdres
+    ? ontleedAdresVrijeTekst(b.leveringsadres)
+    : { straat: b.klant_adres || '', postcode: b.klant_postcode || '', gemeente: b.klant_gemeente || '' };
 
   const p = b.prijstabel;
   const betalingLogHtml = (b.betaling_transacties || [])
@@ -3998,9 +4007,14 @@ async function openDetail(boekingId) {
                 <option value="afhaling" ${b.leveringswijze === 'afhaling' ? 'selected' : ''}>Afhaling door klant</option>
               </select>
             </label>
-            <label>Straat + nr<input type="text" id="kg-straat" value="${kgAdresOntleed.straat}" placeholder="leeg = adres van de klant" /></label>
-            <label>Postcode<input type="text" id="kg-postcode" value="${kgAdresOntleed.postcode}" /></label>
-            <label>Gemeente<input type="text" id="kg-gemeente" value="${kgAdresOntleed.gemeente}" /></label>
+            <label class="checkbox">
+              <input type="checkbox" id="kg-adres-idem-klant" ${kgHeeftEigenAdres ? '' : 'checked'} /> Plaatsingsadres is hetzelfde als het adres van de klant
+            </label>
+            <div id="kg-veld-leveringsadres" ${kgHeeftEigenAdres ? '' : 'hidden'}>
+              <label>Straat + nr<input type="text" id="kg-straat" value="${kgAdresOntleed.straat}" /></label>
+              <label>Postcode<input type="text" id="kg-postcode" value="${kgAdresOntleed.postcode}" /></label>
+              <label>Gemeente<input type="text" id="kg-gemeente" value="${kgAdresOntleed.gemeente}" /></label>
+            </div>
             <label>Type ondergrond<select id="kg-ondergrond">${bouwKeuzeOpties(ONDERGROND_OPTIES, b.type_ondergrond)}</select></label>
             <label>Toegankelijkheid<select id="kg-toegankelijkheid">${bouwKeuzeOpties(TOEGANKELIJKHEID_OPTIES, b.toegankelijkheid)}</select></label>
             <label>Tijdstip levering<select id="kg-tijdstip-levering"></select></label>
@@ -4330,6 +4344,10 @@ async function openDetail(boekingId) {
     document.getElementById('klantgegevens-weergave').hidden = false;
     document.getElementById('form-klantgegevens-bewerken').hidden = true;
   });
+  document.getElementById('kg-adres-idem-klant').addEventListener('change', (e) => {
+    document.getElementById('kg-veld-leveringsadres').hidden = e.target.checked;
+  });
+
   document.getElementById('form-klantgegevens-bewerken').addEventListener('submit', async (e) => {
     e.preventDefault();
     const elFout = document.getElementById('klantgegevens-fout');
@@ -4339,12 +4357,15 @@ async function openDetail(boekingId) {
       // elders in de app opgeslagen/getoond) — enkel wanneer minstens één van
       // de 3 velden is ingevuld; anders blijft dit null, dus "leeg = adres van
       // de klant" (zie ontleedAdresVoorFormulier hierboven).
+      const kgAdresIdemKlant = document.getElementById('kg-adres-idem-klant').checked;
       const kgStraat = document.getElementById('kg-straat').value.trim();
       const kgPostcode = document.getElementById('kg-postcode').value.trim();
       const kgGemeente = document.getElementById('kg-gemeente').value.trim();
-      const kgLeveringsadres = (kgStraat || kgPostcode || kgGemeente)
-        ? [kgStraat, [kgPostcode, kgGemeente].filter(Boolean).join(' ')].filter(Boolean).join(', ')
-        : null;
+      const kgLeveringsadres = kgAdresIdemKlant
+        ? null
+        : (kgStraat || kgPostcode || kgGemeente)
+          ? [kgStraat, [kgPostcode, kgGemeente].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+          : null;
       await Promise.all([
         api(`/api/klanten/${b.klant_id}`, {
           method: 'PUT',
