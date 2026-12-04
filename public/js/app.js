@@ -2297,6 +2297,13 @@ async function laadAanvragen() {
       const reden = prompt('Reden van weigering (optioneel):') || '';
       wijzigStatus(b.id, 'geweigerd', reden);
     }));
+    // Jonas: "zou ik bij bezet en alternatief voorstellen, dit niet bij
+    // Weigeren zetten, maar effectief, ReedsBezet/alternatief knop maken" --
+    // aparte knop, vaste reden (geen prompt), toont wel meteen de
+    // alternatieven-kiezer in de klaargezette weigeringsmail.
+    acties.appendChild(maakActieKnop('🔁 Reeds bezet — alternatief', 'btn-reeds-bezet', () => {
+      wijzigStatus(b.id, 'geweigerd', 'Reeds bezet in de gevraagde periode', true);
+    }));
     const bekijkKnop = maakActieKnop('Bekijk', '', () => openDetail(b.id));
     acties.appendChild(bekijkKnop);
 
@@ -2443,7 +2450,7 @@ function maakActieKnop(label, klasse, onClick) {
   return btn;
 }
 
-async function wijzigStatus(boekingId, nieuweStatus, opmerking) {
+async function wijzigStatus(boekingId, nieuweStatus, opmerking, toonAlternatieven = false) {
   try {
     await api(`/api/boekingen/${boekingId}/status`, {
       method: 'POST',
@@ -2461,11 +2468,14 @@ async function wijzigStatus(boekingId, nieuweStatus, opmerking) {
     // zichtbaar is) verandert er hier niets: dat blijft gewoon de kaartenlijst tonen.
     if (!document.getElementById('view-boeking-detail').hidden) openDetail(boekingId);
     // Meteen de weigeringsmail klaarzetten (ff controle -> versturen) — zelfde
-    // 2-klik-flow als de 4 vaste dossierknoppen, op vraag van Jonas: bij een
-    // weigering moet de klant onmiddellijk een mailtje kunnen krijgen.
+    // 2-klik-flow als de vaste dossierknoppen, op vraag van Jonas: bij een
+    // weigering moet de klant onmiddellijk een mailtje kunnen krijgen. De
+    // alternatieven-kiezer verschijnt enkel als DEZE aanroep dat expliciet
+    // vraagt (zie de "Reeds bezet — alternatief"-knop) -- een gewone
+    // Weigering (om het even welke andere reden) toont dat paneel niet.
     if (nieuweStatus === 'geweigerd') {
       const template = MAIL_TEMPLATES.find((t) => t.rol === 'weigering');
-      if (template) openTemplateVoorvertoning(boekingId, template.id);
+      if (template) openTemplateVoorvertoning(boekingId, template.id, toonAlternatieven);
     }
   } catch (err) {
     alert(err.message);
@@ -3527,7 +3537,7 @@ document.getElementById('btn-modal-template-preview-sluiten').addEventListener('
 document.getElementById('btn-tpv-annuleren').addEventListener('click', () => { modalTemplatePreview.hidden = true; });
 modalTemplatePreview.addEventListener('click', (e) => { if (e.target === modalTemplatePreview) modalTemplatePreview.hidden = true; });
 
-async function openTemplateVoorvertoning(boekingId, templateId) {
+async function openTemplateVoorvertoning(boekingId, templateId, toonAlternatieven = false) {
   const elFout = document.getElementById('tpv-fout');
   elFout.textContent = '';
   document.getElementById('tpv-titel').textContent = 'Mail wordt klaargemaakt...';
@@ -3545,17 +3555,19 @@ async function openTemplateVoorvertoning(boekingId, templateId) {
   } catch (err) {
     elFout.textContent = err.message;
   }
-  toonAlternatievenKiezerIndienNodig(templateId);
+  toonAlternatievenKiezerIndienNodig(toonAlternatieven);
 }
 
 // Jonas (bij een geweigerde aanvraag omdat het product al volzet is): "een
-// optie dat ik zelf kan aanklikken welke ik als alternatief voorstel". Enkel
-// zichtbaar bij de weigeringsmail -- bij elke andere mailsoort (bevestiging,
-// betaalverzoek, ...) slaat een lijst alternatieve producten nergens op.
-function toonAlternatievenKiezerIndienNodig(templateId) {
+// optie dat ik zelf kan aanklikken welke ik als alternatief voorstel" -- maar
+// uitdrukkelijk NIET gekoppeld aan elke gewone Weigering ("dit niet bij
+// Weigeren zetten, maar effectief een ReedsBezet/alternatief knop maken").
+// Verschijnt dus enkel wanneer de aanroeper dat expliciet vraagt (de "Reeds
+// bezet — alternatief"-knoppen), nooit automatisch op basis van de
+// template-rol alleen.
+function toonAlternatievenKiezerIndienNodig(toonAlternatieven) {
   const paneel = document.getElementById('tpv-alternatieven');
-  const template = MAIL_TEMPLATES.find((t) => t.id === templateId);
-  if (!template || template.rol !== 'weigering') {
+  if (!toonAlternatieven) {
     paneel.hidden = true;
     return;
   }
@@ -3934,7 +3946,7 @@ async function openDetail(boekingId) {
       <p class="uitleg" style="margin: 0 0 0.4rem;">Klik op een fase hierboven om ernaartoe te springen, of klik de actieve fase nogmaals aan om terug te gaan naar de vorige status.</p>
       <div class="status-acties">${actiesHtml || '<p class="leeg-bericht">Geen volgende stap voorgesteld</p>'}</div>
       <p class="dossier-snelknoppen-label">✉️ E-mails versturen</p>
-      <div class="dossier-snelknoppen">${dossierSnelknopHtml('aanvraag_bevestiging', '📨 Aanvraagbevestiging', b)}${dossierSnelknopHtml('betaalverzoek', '💳 Betaalverzoek', b)}${dossierSnelknopHtml('reservatie_bevestiging', '✅ Reservatiebevestiging', b)}${dossierSnelknopHtml('review_verzoek', '⭐ Review vragen', b)}</div>
+      <div class="dossier-snelknoppen">${dossierSnelknopHtml('aanvraag_bevestiging', '📨 Aanvraagbevestiging', b)}${dossierSnelknopHtml('betaalverzoek', '💳 Betaalverzoek', b)}${dossierSnelknopHtml('reservatie_bevestiging', '✅ Reservatiebevestiging', b)}${dossierSnelknopHtml('review_verzoek', '⭐ Review vragen', b)}${dossierSnelknopHtml('weigering', '🔁 Reeds bezet — alternatief', b)}</div>
     </div>
 
     <div class="detail-layout">
@@ -4585,10 +4597,16 @@ async function openDetail(boekingId) {
           toonToast(`${product.naam} staat al op deze boeking`);
           return;
         }
+        // Een expliciet ingevuld aantal (>1) is het bedoelde EINDAANTAL voor
+        // deze regel, geen optelling bovenop wat er al stond -- enkel een
+        // "kale" klik (aantal nog op de standaardwaarde 1) telt +1 bij het
+        // bestaande aantal op, als snelle manier om een regel met telkens 1
+        // te laten groeien.
+        const nieuwAantal = toeTeVoegenAantal > 1 ? toeTeVoegenAantal : bestaandeRegel.aantal + toeTeVoegenAantal;
         await apiMetOverboekenRetry(
           `/api/boekingen/${boekingId}/producten/${bestaandeRegel.id}`,
           { method: 'PUT' },
-          { aantal: bestaandeRegel.aantal + toeTeVoegenAantal }
+          { aantal: nieuwAantal }
         );
       } else {
         await apiMetOverboekenRetry(
@@ -4818,7 +4836,7 @@ async function openDetail(boekingId) {
     btn.addEventListener('click', () => {
       const template = MAIL_TEMPLATES.find((t) => t.rol === btn.dataset.rol);
       if (!template) return; // knop staat sowieso disabled zonder template
-      openTemplateVoorvertoning(boekingId, template.id);
+      openTemplateVoorvertoning(boekingId, template.id, btn.dataset.rol === 'weigering');
     });
   });
 
@@ -5664,13 +5682,18 @@ function voegProductRijToe(productId, aantal = 1, optieKeuzeId = null) {
       return;
     }
     const toegevoegd = magAantal ? aantal : 1;
-    bestaandeRij.dataset.aantal = Number(bestaandeRij.dataset.aantal) + toegevoegd;
+    const huidigAantal = Number(bestaandeRij.dataset.aantal);
+    // Zelfde redenering als bij dossierProductToevoegen: een expliciet
+    // ingevuld aantal (>1) is het bedoelde EINDAANTAL, geen optelling.
+    const nieuwAantal = toegevoegd > 1 ? toegevoegd : huidigAantal + toegevoegd;
+    const effectieveDelta = nieuwAantal - huidigAantal;
+    bestaandeRij.dataset.aantal = nieuwAantal;
     werkProductRijTekstBij(bestaandeRij, product.naam);
     // Op vraag van Jonas: het "(X vrij)"-cijfer in de kiezer eronder meteen
     // bijstellen — dit product is nog niet opgeslagen (pas bij indienen van
     // het formulier), dus een nieuwe ronde naar de server zou dit nog niet
     // meetellen (zie werkProductenKiezerResterendBij hierboven).
-    werkProductenKiezerResterendBij('nb-productenkiezer', productId, -toegevoegd);
+    werkProductenKiezerResterendBij('nb-productenkiezer', productId, -effectieveDelta);
     return;
   }
   const toegevoegd = magAantal ? aantal : 1;
