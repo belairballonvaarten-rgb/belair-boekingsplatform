@@ -2292,7 +2292,14 @@ async function laadAanvragen() {
     if (b.status === 'nieuw') {
       acties.appendChild(maakActieKnop('In behandeling nemen', 'btn-behandeling', () => wijzigStatus(b.id, 'in_behandeling')));
     }
-    acties.appendChild(maakActieKnop('Accepteren', 'btn-accepteren', () => wijzigStatus(b.id, 'geaccepteerd')));
+    // Jonas: na het accepteren van een aanvraag in de inbox wil hij meteen naar
+    // het dossier van die boeking doorgestuurd worden (i.p.v. in de inbox-lijst
+    // te blijven) -- openDetail() navigeert vanzelf naar de dossierpagina omdat
+    // we hier nog niet in het dossier zitten (zie openDetail()'s eigen uitleg).
+    acties.appendChild(maakActieKnop('Accepteren', 'btn-accepteren', async () => {
+      await wijzigStatus(b.id, 'geaccepteerd');
+      openDetail(b.id);
+    }));
     acties.appendChild(maakActieKnop('Weigeren', 'btn-weigeren', () => {
       const reden = prompt('Reden van weigering (optioneel):') || '';
       wijzigStatus(b.id, 'geweigerd', reden);
