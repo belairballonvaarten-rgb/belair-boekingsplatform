@@ -2300,10 +2300,16 @@ async function laadAanvragen() {
     // Jonas: "zou ik bij bezet en alternatief voorstellen, dit niet bij
     // Weigeren zetten, maar effectief, ReedsBezet/alternatief knop maken" --
     // aparte knop, vaste reden (geen prompt), toont wel meteen de
-    // alternatieven-kiezer in de klaargezette weigeringsmail.
-    acties.appendChild(maakActieKnop('🔁 Reeds bezet — alternatief', 'btn-reeds-bezet', () => {
+    // alternatieven-kiezer in de klaargezette weigeringsmail. Jonas: "pas
+    // gebruiken als het effectief reeds geboekt staat bij iemand anders" --
+    // dus pas tonen zodra de beschikbaarheidscheck hieronder (async) een
+    // echt conflict teruggeeft, niet standaard bij elke aanvraag.
+    const reedsBezetKnop = maakActieKnop('🔁 Reeds bezet — alternatief', 'btn-reeds-bezet', () => {
       wijzigStatus(b.id, 'geweigerd', 'Reeds bezet in de gevraagde periode', true);
-    }));
+    });
+    reedsBezetKnop.hidden = true;
+    reedsBezetKnop.dataset.boekingId = b.id;
+    acties.appendChild(reedsBezetKnop);
     const bekijkKnop = maakActieKnop('Bekijk', '', () => openDetail(b.id));
     acties.appendChild(bekijkKnop);
 
@@ -2330,6 +2336,8 @@ async function laadAanvragen() {
           el.querySelectorAll('.conflict-link').forEach((link) => {
             link.addEventListener('click', (e) => { e.stopPropagation(); openDetail(link.dataset.boekingId); });
           });
+          const reedsBezetKnop = container.querySelector(`.btn-reeds-bezet[data-boeking-id="${b.id}"]`);
+          if (reedsBezetKnop) reedsBezetKnop.hidden = false;
         }
       })
       .catch(() => {
@@ -3946,7 +3954,7 @@ async function openDetail(boekingId) {
       <p class="uitleg" style="margin: 0 0 0.4rem;">Klik op een fase hierboven om ernaartoe te springen, of klik de actieve fase nogmaals aan om terug te gaan naar de vorige status.</p>
       <div class="status-acties">${actiesHtml || '<p class="leeg-bericht">Geen volgende stap voorgesteld</p>'}</div>
       <p class="dossier-snelknoppen-label">✉️ E-mails versturen</p>
-      <div class="dossier-snelknoppen">${dossierSnelknopHtml('aanvraag_bevestiging', '📨 Aanvraagbevestiging', b)}${dossierSnelknopHtml('betaalverzoek', '💳 Betaalverzoek', b)}${dossierSnelknopHtml('reservatie_bevestiging', '✅ Reservatiebevestiging', b)}${dossierSnelknopHtml('review_verzoek', '⭐ Review vragen', b)}${dossierSnelknopHtml('weigering', '🔁 Reeds bezet — alternatief', b)}</div>
+      <div class="dossier-snelknoppen">${dossierSnelknopHtml('aanvraag_bevestiging', '📨 Aanvraagbevestiging', b)}${dossierSnelknopHtml('betaalverzoek', '💳 Betaalverzoek', b)}${dossierSnelknopHtml('reservatie_bevestiging', '✅ Reservatiebevestiging', b)}${dossierSnelknopHtml('review_verzoek', '⭐ Review vragen', b)}${conflictInfo.beschikbaar ? '' : dossierSnelknopHtml('weigering', '🔁 Reeds bezet — alternatief', b)}</div>
     </div>
 
     <div class="detail-layout">
