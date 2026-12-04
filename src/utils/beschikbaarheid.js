@@ -83,9 +83,11 @@ async function checkBeschikbaarheid(productId, datumStart, datumEinde, gevraagdA
     SELECT b.id,
            LEAST(b.gewenste_datum_start, COALESCE(l.leveringstijd::date, b.gewenste_datum_start)) AS gewenste_datum_start,
            GREATEST(b.gewenste_datum_einde, COALESCE(l.afhaaltijd::date, b.gewenste_datum_einde)) AS gewenste_datum_einde,
-           bp.aantal
+           bp.aantal,
+           k.naam AS klant_naam, b.leveringsadres, k.adres AS klant_adres, k.postcode AS klant_postcode, k.gemeente AS klant_gemeente
     FROM boekingen b
     JOIN boeking_producten bp ON bp.boeking_id = b.id
+    JOIN klanten k ON k.id = b.klant_id
     LEFT JOIN leveringen l ON l.boeking_id = b.id
     WHERE bp.product_id = $1
       AND b.status = ANY(${statusPlaceholder})
@@ -96,13 +98,19 @@ async function checkBeschikbaarheid(productId, datumStart, datumEinde, gevraagdA
     params
   );
 
-  // De concrete boekingen die de botsing veroorzaken — bv. om vanuit het
+  // De concrete boekingen die de botsing veroorzaken, MET klant + locatie erbij
+  // (Jonas: "handig zou zijn, dat ik bij het aanvraag overzicht kan zien waar
+  // en bij wie deze bevestigd staat") -- zowel om vanuit het
   // Beschikbaarheidsoverzicht rechtstreeks naar het dossier van "reeds bezet"
-  // door te kunnen klikken (zie public/js/app.js, ververBeschikbaarheidsoverzicht()).
+  // door te kunnen klikken (bestond al), als om in de Aanvragen-inbox en het
+  // dossier zelf meteen te tonen WIE/WAAR het conflict zit, zonder apart te
+  // moeten doorklikken.
   const overlappendeBoekingIds = overlappendeBoekingen.map((b) => ({
     id: b.id,
     gewenste_datum_start: b.gewenste_datum_start,
     gewenste_datum_einde: b.gewenste_datum_einde,
+    klant_naam: b.klant_naam,
+    locatie: b.leveringsadres || [b.klant_adres, [b.klant_postcode, b.klant_gemeente].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
   }));
 
   // Per dag in de aangevraagde periode (zonder buffer) tellen hoeveel er al bezet is,

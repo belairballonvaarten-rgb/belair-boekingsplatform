@@ -2318,8 +2318,11 @@ async function laadAanvragen() {
           el.textContent = '✓ Nog beschikbaar';
           el.className = 'beschikbaarheid-badge beschikbaarheid-ok';
         } else {
-          el.textContent = `⚠ Niet meer beschikbaar — ${resultaat.problemen.join('; ')}`;
+          el.innerHTML = `⚠ Niet meer beschikbaar — ${bouwConflictInfoHtml(resultaat.conflicten)}`;
           el.className = 'beschikbaarheid-badge beschikbaarheid-fout';
+          el.querySelectorAll('.conflict-link').forEach((link) => {
+            link.addEventListener('click', (e) => { e.stopPropagation(); openDetail(link.dataset.boekingId); });
+          });
         }
       })
       .catch(() => {
@@ -2327,6 +2330,30 @@ async function laadAanvragen() {
         if (el) el.textContent = '';
       });
   }
+}
+
+// Kleine lokale escape-helper -- deze codebase gebruikt verder nergens HTML-
+// escaping (intern admin-scherm), maar klant/adresgegevens rechtstreeks in
+// innerHTML zetten verdient toch een minimum aan veiligheid.
+function escapeHtmlVeilig(tekst) {
+  return String(tekst == null ? '' : tekst).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Jonas: "handig zou zijn, dat ik bij het aanvraag overzicht kan zien waar en
+// bij wie deze bevestigd staat" -- toont per product MET welke klant/locatie
+// het conflicteert, en maakt dat meteen klikbaar naar dat dossier (zie
+// .conflict-link hierboven en bij de dossier-banner hieronder). `conflicten`
+// komt van GET /api/boekingen/:id/beschikbaarheid (resultaat.conflicten).
+function bouwConflictInfoHtml(conflicten) {
+  if (!conflicten || !conflicten.length) return 'niet meer beschikbaar';
+  return conflicten.map((c) => {
+    const boekingenHtml = (c.boekingen || []).map((bk) => {
+      const periode = fmtDatum(bk.gewenste_datum_start) + (bk.gewenste_datum_start !== bk.gewenste_datum_einde ? ' – ' + fmtDatum(bk.gewenste_datum_einde) : '');
+      const wie = [bk.klant_naam, bk.locatie].filter(Boolean).join(' — ');
+      return `<span class="conflict-link" data-boeking-id="${bk.id}" title="Klik om dat dossier te bekijken">${escapeHtmlVeilig(wie || 'onbekende boeking')} (${periode})</span>`;
+    }).join(', ');
+    return `<strong>${escapeHtmlVeilig(c.product_naam)}</strong>: reeds bezet bij ${boekingenHtml || 'een andere boeking'}`;
+  }).join('; ');
 }
 
 // ============================================================
@@ -3518,7 +3545,68 @@ async function openTemplateVoorvertoning(boekingId, templateId) {
   } catch (err) {
     elFout.textContent = err.message;
   }
+  toonAlternatievenKiezerIndienNodig(templateId);
 }
+
+// Jonas (bij een geweigerde aanvraag omdat het product al volzet is): "een
+// optie dat ik zelf kan aanklikken welke ik als alternatief voorstel". Enkel
+// zichtbaar bij de weigeringsmail -- bij elke andere mailsoort (bevestiging,
+// betaalverzoek, ...) slaat een lijst alternatieve producten nergens op.
+function toonAlternatievenKiezerIndienNodig(templateId) {
+  const paneel = document.getElementById('tpv-alternatieven');
+  const template = MAIL_TEMPLATES.find((t) => t.id === templateId);
+  if (!template || template.rol !== 'weigering') {
+    paneel.hidden = true;
+    return;
+  }
+  paneel.hidden = false;
+  vulAlternatievenLijst('');
+}
+
+function vulAlternatievenLijst(zoekterm) {
+  const lijstEl = document.getElementById('tpv-alternatieven-lijst');
+  const term = (zoekterm || '').trim().toLowerCase();
+  const groepen = productenPerCategorie();
+  let html = '';
+  groepen.forEach((producten, categorie) => {
+    // 'hidden' = Jonas toonde dit product bewust nergens meer (zie
+    // zichtbaarheid-veld bij een product) -- dan ook hier niet voorstellen.
+    const zichtbareProducten = producten.filter((p) => p.zichtbaarheid !== 'hidden' && (!term || p.naam.toLowerCase().includes(term)));
+    if (!zichtbareProducten.length) return;
+    html += `<p class="tpv-alternatieven-categorie">${escapeHtmlVeilig(categorie)}</p>`;
+    html += zichtbareProducten.map((p) => `
+      <label class="tpv-alternatieven-item"><input type="checkbox" value="${p.id}" data-naam="${escapeHtmlVeilig(p.naam)}" /> ${escapeHtmlVeilig(p.naam)}</label>
+    `).join('');
+  });
+  lijstEl.innerHTML = html || '<p class="uitleg">Geen producten gevonden.</p>';
+}
+
+document.getElementById('tpv-alternatieven-zoek').addEventListener('input', (e) => vulAlternatievenLijst(e.target.value));
+
+// Bouwt het HTML-blokje met de aangevinkte producten + Jonas' vaste
+// afsluitzin, en voegt dat in op de cursorpositie in de mailtekst (of aan
+// het einde als er nog niet in geklikt was) -- blijft nadien gewoon vrij
+// bewerkbaar, net als de rest van de mailtekst (zie tpv-bewerk-hint).
+document.getElementById('btn-tpv-alternatieven-invoegen').addEventListener('click', () => {
+  const aangevinkt = [...document.querySelectorAll('#tpv-alternatieven-lijst input:checked')].map((el) => el.dataset.naam);
+  if (!aangevinkt.length) { alert('Vink eerst minstens één product aan.'); return; }
+  const inhoudEl = document.getElementById('tpv-inhoud');
+  const snippet = `<p>Als alternatief kunnen we volgende modellen aanraden:</p><ul>${aangevinkt.map((naam) => `<li>${escapeHtmlVeilig(naam)}</li>`).join('')}</ul><p>Zie zeker ook nog tal van andere modellen op onze website: <a href="https://www.belair-fun.be">www.belair-fun.be</a></p>`;
+
+  inhoudEl.focus();
+  const selectie = window.getSelection();
+  const cursorStaatErin = selectie.rangeCount > 0 && inhoudEl.contains(selectie.getRangeAt(0).commonAncestorContainer);
+  if (!cursorStaatErin) {
+    // Geen (geldige) cursorpositie in de mailtekst zelf -> gewoon aan het einde toevoegen.
+    const bereik = document.createRange();
+    bereik.selectNodeContents(inhoudEl);
+    bereik.collapse(false);
+    selectie.removeAllRanges();
+    selectie.addRange(bereik);
+  }
+  document.execCommand('insertHTML', false, snippet);
+  document.querySelectorAll('#tpv-alternatieven-lijst input:checked').forEach((el) => { el.checked = false; });
+});
 
 // Onderwerp en inhoud zijn in de voorvertoning zelf nog rechtstreeks bewerkbaar
 // (bv. om snel enkelvoud/meervoud recht te zetten) — wat daar op het moment van
@@ -3746,7 +3834,7 @@ async function openDetail(boekingId) {
   // ergens een conflict is — niet enkel de rode rij zelf, zodat het ook opvalt
   // zonder dat je elke productregel afzonderlijk moet lezen.
   const conflictBannerHtml = !conflictInfo.beschikbaar
-    ? `<p class="beschikbaarheid-badge beschikbaarheid-fout">⚠ Overboeking: ${conflictInfo.problemen.join('; ')}</p>`
+    ? `<p class="beschikbaarheid-badge beschikbaarheid-fout">⚠ Overboeking: ${bouwConflictInfoHtml(conflictInfo.conflicten)}</p>`
     : '';
 
   // In de Prijstabel zelf staat elk product als aparte, manueel bij te sturen
@@ -4521,6 +4609,12 @@ async function openDetail(boekingId) {
   // Jonas: het product bleef altijd "beschikbaar" staan in de kiezer, ook na
   // selectie, omdat de boeking zelf volledig buiten de telling viel).
   ververProductenKiezer('dp-productenkiezer', b.gewenste_datum_start, b.gewenste_datum_einde, null, dossierProductToevoegen, false);
+  // Conflict-info in de banner bovenaan het dossier: klik op de botsende
+  // klant/locatie springt rechtstreeks naar DAT andere dossier (zie
+  // bouwConflictInfoHtml hierboven, gedeeld met de Aanvragen-inbox-badge).
+  inhoud.querySelectorAll('.conflict-link').forEach((link) => {
+    link.addEventListener('click', (e) => { e.stopPropagation(); openDetail(link.dataset.boekingId); });
+  });
   inhoud.querySelectorAll('.btn-product-verwijderen').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!confirm('Dit product uit de boeking verwijderen?')) return;

@@ -1216,6 +1216,23 @@ button.secundair { border: 1px solid var(--blauw); color: var(--blauw); backgrou
 .tpv-voorvertoning p:first-child { margin-top: 0; }
 .tpv-voorvertoning p:last-child { margin-bottom: 0; }
 
+/* Alternatieven-kiezer in de weigeringsmail-voorvertoning (zie
+   toonAlternatievenKiezerIndienNodig() in app.js). */
+.tpv-alternatieven {
+  border: 1px solid var(--rand); border-radius: 8px; padding: 0.7rem 0.9rem;
+  margin: 0 0 0.9rem; background: #fafafa;
+}
+.tpv-alternatieven #tpv-alternatieven-zoek { width: 100%; margin-bottom: 0.5rem; }
+.tpv-alternatieven-lijst { max-height: 160px; overflow-y: auto; margin-bottom: 0.5rem; }
+.tpv-alternatieven-categorie { font-weight: 600; margin: 0.5rem 0 0.2rem; font-size: 0.85rem; color: var(--grijs); }
+.tpv-alternatieven-categorie:first-child { margin-top: 0; }
+.tpv-alternatieven-item { display: block; font-size: 0.92rem; padding: 0.1rem 0; cursor: pointer; }
+
+/* Conflict-link in de Aanvragen-badge en de dossier-banner (zie
+   bouwConflictInfoHtml() in app.js) -- klikbaar naar het botsende dossier. */
+.conflict-link { text-decoration: underline; cursor: pointer; }
+.conflict-link:hover { color: var(--blauw); }
+
 /* E-mailhandtekening (Instellingen): een kaal contenteditable-vak i.p.v. Quill —
    Quill zou een geplakte (Outlook-)handtekening herleiden tot enkel de opmaak
    die zijn eigen toolbar ondersteunt, en zo net het doel missen (de bestaande

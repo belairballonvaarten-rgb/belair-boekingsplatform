@@ -991,6 +991,16 @@
         <p class="uitleg">Naar: <strong id="tpv-naar"></strong></p>
         <label class="tpv-onderwerp-label">Onderwerp<input type="text" id="tpv-onderwerp" /></label>
         <p class="uitleg tpv-bewerk-hint">Tekst hieronder klopt niet helemaal (bv. enkelvoud/meervoud)? Klik erin en pas gewoon aan — dat wordt zo verstuurd.</p>
+        <!-- Enkel zichtbaar bij de weigeringsmail (zie toonAlternatievenKiezerIndienNodig() in
+             app.js) -- Jonas: "een optie dat ik zelf kan aanklikken welke ik als alternatief
+             voorstel". Klik in de mailtekst zet de cursor waar het moet invoegen; zonder klik
+             komt het aan het einde terecht. Nadien blijft alles gewoon vrij te bewerken. -->
+        <div id="tpv-alternatieven" class="tpv-alternatieven" hidden>
+          <p class="uitleg"><strong>Alternatieven voorstellen</strong> — vink producten aan en voeg ze in op de cursorpositie in de mail hieronder (of aan het einde als je nog niet in de tekst geklikt hebt).</p>
+          <input type="text" id="tpv-alternatieven-zoek" placeholder="Zoek product..." />
+          <div id="tpv-alternatieven-lijst" class="tpv-alternatieven-lijst"></div>
+          <button type="button" id="btn-tpv-alternatieven-invoegen" class="linkbtn">+ Invoegen in mail</button>
+        </div>
         <div id="tpv-inhoud" class="tpv-voorvertoning" contenteditable="true"></div>
         <div class="form-acties">
           <button type="button" id="btn-tpv-versturen">✓ Versturen</button>

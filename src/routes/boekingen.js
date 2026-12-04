@@ -785,14 +785,23 @@ router.get('/:id/beschikbaarheid', asyncHandler(async (req, res) => {
     });
   }
 
+  // Jonas: "handig zou zijn, dat ik bij het aanvraag overzicht kan zien waar
+  // en bij wie deze bevestigd staat" -- naast de bestaande (leesbare) tekst-
+  // reden per product, nu ook de concrete botsende boeking(en) MET klantnaam
+  // en locatie, zodat de Aanvragen-inbox en het dossier dat meteen kunnen
+  // tonen i.p.v. enkel "niet beschikbaar".
   const problemen = [];
+  const conflicten = [];
   for (const [productId, { naam, totaalAantal }] of gevraagdPerProduct) {
     const check = await checkBeschikbaarheid(
       productId, boeking.gewenste_datum_start, boeking.gewenste_datum_einde, totaalAantal, req.params.id
     );
-    if (!check.beschikbaar) problemen.push(`${naam}: ${check.reden}`);
+    if (!check.beschikbaar) {
+      problemen.push(`${naam}: ${check.reden}`);
+      conflicten.push({ product_naam: naam, boekingen: check.overlappendeBoekingen || [] });
+    }
   }
-  res.json({ beschikbaar: problemen.length === 0, problemen });
+  res.json({ beschikbaar: problemen.length === 0, problemen, conflicten });
 }));
 
 // Afstand (en transportkost-suggestie) manueel laten herberekenen — bv. na een
