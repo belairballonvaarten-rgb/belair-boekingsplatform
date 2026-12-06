@@ -1,0 +1,150 @@
+/* Overzichtsscherm voor een TV in bureel/magazijn — zwarte achtergrond,
+   Belair-groen (#2e8b57, zelfde groen als de rest van het platform) als
+   accentkleur. Bewust groot/leesbaar getypografeerd: dit wordt van een paar
+   meter afstand bekeken, niet van dichtbij op een gewoon scherm. */
+
+:root {
+  --groen: #2e8b57;
+  --groen-licht: #4fd189;
+  --zwart: #0a0d0b;
+  --zwart-paneel: #131813;
+  --rand: #1f2b22;
+  --tekst: #eef4ef;
+  --tekst-zwak: #8da395;
+  --rood: #e05a4e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--zwart);
+  color: var(--tekst);
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  height: 100%;
+  overflow: hidden;
+}
+
+.scherm {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 1.6vh 1.8vw;
+  gap: 1.4vh;
+}
+
+.scherm-kop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--rand);
+  padding-bottom: 1.2vh;
+}
+
+.scherm-logo { display: flex; align-items: center; gap: 0.9rem; }
+.scherm-logo-bol {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--groen-licht), var(--groen) 70%);
+  box-shadow: 0 0 18px rgba(79, 209, 137, 0.55);
+  flex-shrink: 0;
+}
+.scherm-logo h1 { margin: 0; font-size: 1.8rem; letter-spacing: 0.02em; }
+.scherm-logo p { margin: 0; color: var(--tekst-zwak); font-size: 0.95rem; }
+
+.scherm-klok { text-align: right; }
+.klok-tijd { font-size: 3.2rem; font-weight: 700; line-height: 1; color: var(--groen-licht); font-variant-numeric: tabular-nums; }
+.klok-datum { font-size: 1.1rem; color: var(--tekst-zwak); text-transform: capitalize; margin-top: 0.3rem; }
+
+.scherm-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.4vh 1.4vw;
+  min-height: 0;
+}
+
+.paneel-kolom { display: flex; flex-direction: column; gap: 1.4vh; min-height: 0; }
+
+.paneel {
+  background: var(--zwart-paneel);
+  border: 1px solid var(--rand);
+  border-radius: 14px;
+  padding: 1.1rem 1.3rem;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.paneel-groot { flex: 1; }
+.paneel-kolom .paneel { flex: 1; }
+
+.paneel h2 {
+  margin: 0 0 0.7rem;
+  font-size: 1.3rem;
+  color: var(--groen-licht);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.paneel-subtitel { font-size: 0.95rem; color: var(--tekst-zwak); font-weight: 400; }
+
+.dag-kolommen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+}
+.dag-kolom { display: flex; flex-direction: column; min-height: 0; }
+.dag-kolom h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  color: var(--tekst);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.badge-aantal {
+  background: var(--groen);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  padding: 0.05rem 0.55rem;
+  font-weight: 700;
+}
+
+.item-lijst { overflow-y: auto; display: flex; flex-direction: column; gap: 0.55rem; padding-right: 0.3rem; }
+.item-lijst-compact { font-size: 0.9rem; }
+
+.leeg { color: var(--tekst-zwak); font-style: italic; margin: 0.3rem 0; }
+
+.scherm-item {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--rand);
+  border-left: 4px solid var(--tekst-zwak);
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+}
+.scherm-item.voltooid { border-left-color: var(--groen); opacity: 0.6; }
+.scherm-item-rij1 { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.scherm-item-tijd { font-weight: 700; color: var(--groen-licht); font-variant-numeric: tabular-nums; }
+.scherm-item-status { font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--tekst-zwak); white-space: nowrap; }
+.scherm-item.voltooid .scherm-item-status { background: var(--groen); color: #fff; }
+.scherm-item-klant { font-weight: 600; margin-top: 0.15rem; }
+.scherm-item-details { color: var(--tekst-zwak); font-size: 0.85rem; margin-top: 0.1rem; }
+
+.nakijken-item, .morgen-item, .todo-item {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+}
+.nakijken-item { border-left: 4px solid var(--rood); }
+.todo-item::before { content: "• "; color: var(--groen-licht); }
+
+.kaart-wrapper { margin-top: 1rem; flex-shrink: 0; height: 26vh; }
+.scherm-map { width: 100%; height: 100%; border-radius: 10px; overflow: hidden; }
+
+.scherm-voet { text-align: right; color: var(--tekst-zwak); font-size: 0.8rem; padding-top: 0.3rem; }

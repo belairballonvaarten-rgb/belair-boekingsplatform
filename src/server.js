@@ -28,6 +28,7 @@ const mailTemplatesRoutes = require('./routes/mail-templates');
 const klantBevestigingRoutes = require('./routes/klant-bevestiging');
 const productInfoPubliekRoutes = require('./routes/product-info-publiek');
 const todoRoutes = require('./routes/todo');
+const schermRoutes = require('./routes/scherm');
 const { startPeriodiekeSync } = require('./utils/leveringenAppSync');
 const { startPeriodiekeDropboxSync } = require('./utils/dropboxSync');
 const { versie, gewijzigd_op } = require('./versie');
@@ -97,6 +98,9 @@ app.use('/api/klant-bevestiging', klantBevestigingRoutes);
 // Publiek (geen login) — downloadlink voor infofiche/handleiding en
 // certificaat, zie routes/product-info-publiek.js.
 app.use('/api/product-info', productInfoPubliekRoutes);
+// Publiek (geen login) — overzichtsscherm voor een TV in bureel/magazijn,
+// zie routes/scherm.js en public/scherm.html.
+app.use('/api/scherm', schermRoutes);
 
 // Beheerscherm (statische front-end) — public/index.html is het startpunt.
 //

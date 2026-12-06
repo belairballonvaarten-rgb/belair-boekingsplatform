@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Belair-Fun — Overzichtsscherm</title>
+<link rel="stylesheet" href="/css/scherm.css" />
+</head>
+<body>
+  <div class="scherm">
+    <header class="scherm-kop">
+      <div class="scherm-logo">
+        <span class="scherm-logo-bol"></span>
+        <div>
+          <h1>Belair-Fun</h1>
+          <p>Magazijn — overzicht</p>
+        </div>
+      </div>
+      <div class="scherm-klok">
+        <div id="klok-tijd" class="klok-tijd">--:--:--</div>
+        <div id="klok-datum" class="klok-datum">—</div>
+      </div>
+    </header>
+
+    <main class="scherm-grid">
+      <section class="paneel paneel-groot">
+        <h2>Vandaag <span id="vandaag-datum" class="paneel-subtitel"></span></h2>
+        <div class="dag-kolommen">
+          <div class="dag-kolom">
+            <h3>📦 Leveringen <span id="lev-aantal" class="badge-aantal">0</span></h3>
+            <div id="lev-lijst" class="item-lijst"><p class="leeg">Niets te doen</p></div>
+          </div>
+          <div class="dag-kolom">
+            <h3>↩️ Afhalingen <span id="afh-aantal" class="badge-aantal">0</span></h3>
+            <div id="afh-lijst" class="item-lijst"><p class="leeg">Niets te doen</p></div>
+          </div>
+        </div>
+        <div id="kaart-wrapper" class="kaart-wrapper" hidden>
+          <div id="scherm-map" class="scherm-map"></div>
+        </div>
+      </section>
+
+      <aside class="paneel-kolom">
+        <section class="paneel">
+          <h2>Morgen <span id="morgen-datum" class="paneel-subtitel"></span></h2>
+          <div id="morgen-lijst" class="item-lijst item-lijst-compact"><p class="leeg">Niets gepland</p></div>
+        </section>
+
+        <section class="paneel">
+          <h2>🧽 Na te kijken na gebruik</h2>
+          <div id="nakijken-lijst" class="item-lijst item-lijst-compact"><p class="leeg">Niets na te kijken</p></div>
+        </section>
+
+        <section class="paneel">
+          <h2>✅ To do</h2>
+          <div id="todo-lijst" class="item-lijst item-lijst-compact"><p class="leeg">Niets op de lijst</p></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="scherm-voet">
+      <span id="scherm-status">Laden…</span>
+    </footer>
+  </div>
+
+  <script src="/js/scherm.js"></script>
+</body>
+</html>
