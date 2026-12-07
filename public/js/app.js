@@ -6428,6 +6428,20 @@ async function openProductDetail(productId) {
               <label>Bouwjaar<input type="number" id="pb-bouwjaar" min="1990" max="2100" value="${p.bouwjaar != null ? p.bouwjaar : ''}" /></label>
               <label>Max. boekingen per dag<input type="number" id="pb-max-per-dag" min="1" value="${p.max_boekingen_per_dag}" /></label>
               <label>Buffer-dagen tussen boekingen<input type="number" id="pb-buffer-dagen" min="0" value="${p.availability_buffer_dagen}" /></label>
+              <label>Deelt voorraad met (optioneel)
+                <select id="pb-deelt-voorraad-met">
+                  <option value="">— geen koppeling —</option>
+                  ${productenCache
+                    .filter((pr) => pr.id !== p.id)
+                    .map((pr) => {
+                      const effectiefGekoppeld =
+                        p.deelt_voorraad_met_product_id === pr.id ||
+                        pr.deelt_voorraad_met_product_id === p.id;
+                      return `<option value="${pr.id}" ${effectiefGekoppeld ? 'selected' : ''}>${pr.naam}</option>`;
+                    })
+                    .join('')}
+                </select>
+              </label>
               <label>Zichtbaarheid
                 <select id="pb-zichtbaarheid">
                   <option value="bookbaar" ${p.zichtbaarheid === 'bookbaar' ? 'selected' : ''}>Bookbaar</option>
@@ -6553,6 +6567,7 @@ async function openProductDetail(productId) {
           bouwjaar: document.getElementById('pb-bouwjaar').value !== '' ? parseInt(document.getElementById('pb-bouwjaar').value, 10) : null,
           max_boekingen_per_dag: parseInt(document.getElementById('pb-max-per-dag').value, 10) || 1,
           availability_buffer_dagen: parseInt(document.getElementById('pb-buffer-dagen').value, 10) || 0,
+          deelt_voorraad_met_product_id: document.getElementById('pb-deelt-voorraad-met').value || null,
           zichtbaarheid: document.getElementById('pb-zichtbaarheid').value,
           logboek_verplicht: document.getElementById('pb-logboek-verplicht').checked,
           motor_type: document.getElementById('pb-motor-type').value || null,

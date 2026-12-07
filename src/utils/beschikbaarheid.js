@@ -30,6 +30,22 @@ function* dagenTussen(start, einde) {
   }
 }
 
+// Zie migratie 063: een product kan `deelt_voorraad_met_product_id` invullen
+// om aan te geven dat het fysiek dezelfde voorraad deelt met een ander
+// product (bv. "Popart 2 delen" <-> "Popart 3 delen" — beide gebruiken
+// dezelfde fysieke sets). De koppeling hoeft maar op ÉÉN van de twee
+// ingevuld te worden; dit zoekt in BEIDE richtingen, zodat het niet uitmaakt
+// aan welke kant Jonas de koppeling instelde.
+async function haalGekoppeldeProductIds(productId) {
+  const { rows } = await db.query(
+    `SELECT id FROM producten WHERE id = (SELECT deelt_voorraad_met_product_id FROM producten WHERE id = $1)
+     UNION
+     SELECT id FROM producten WHERE deelt_voorraad_met_product_id = $1`,
+    [productId]
+  );
+  return rows.map((r) => r.id);
+}
+
 /**
  * Controleert of `product_id` beschikbaar is voor de periode [datumStart, datumEinde],
  * rekening houdend met max_boekingen_per_dag en availability_buffer_dagen.
@@ -53,9 +69,17 @@ async function checkBeschikbaarheid(productId, datumStart, datumEinde, gevraagdA
   const zoekStart = voegDagenToe(datumStart, -buffer);
   const zoekEinde = voegDagenToe(datumEinde, buffer);
 
+  // Gekoppelde producten (zie migratie 063, bv. "Popart 2 delen" <-> "Popart 3
+  // delen"): delen fysiek dezelfde voorraad, dus een boeking van het ene telt
+  // hier ook mee als bezetting van het andere, en omgekeerd — ongeacht op
+  // welk van beide producten de koppeling (deelt_voorraad_met_product_id)
+  // staat ingevuld.
+  const gekoppeldeProductIds = await haalGekoppeldeProductIds(productId);
+  const alleProductIds = [productId, ...gekoppeldeProductIds];
+
   // Placeholders dynamisch nummeren i.p.v. hardcoded, zodat de tekst en de
   // parameterlijst altijd overeenkomen (ongeacht of exclBoekingId is meegegeven).
-  const params = [productId, zoekEinde.toISOString().slice(0, 10), zoekStart.toISOString().slice(0, 10)];
+  const params = [alleProductIds, zoekEinde.toISOString().slice(0, 10), zoekStart.toISOString().slice(0, 10)];
   let exclClause = '';
   if (exclBoekingId) {
     params.push(exclBoekingId);
@@ -89,7 +113,7 @@ async function checkBeschikbaarheid(productId, datumStart, datumEinde, gevraagdA
     JOIN boeking_producten bp ON bp.boeking_id = b.id
     JOIN klanten k ON k.id = b.klant_id
     LEFT JOIN leveringen l ON l.boeking_id = b.id
-    WHERE bp.product_id = $1
+    WHERE bp.product_id = ANY($1)
       AND b.status = ANY(${statusPlaceholder})
       AND LEAST(b.gewenste_datum_start, COALESCE(l.leveringstijd::date, b.gewenste_datum_start)) <= $2
       AND GREATEST(b.gewenste_datum_einde, COALESCE(l.afhaaltijd::date, b.gewenste_datum_einde)) >= $3
@@ -157,9 +181,24 @@ async function checkBeschikbaarheid(productId, datumStart, datumEinde, gevraagdA
  */
 async function berekenResterendeAantallen(datumStart, datumEinde, exclBoekingId = null) {
   const { rows: producten } = await db.query(
-    'SELECT id, max_boekingen_per_dag, availability_buffer_dagen FROM producten'
+    'SELECT id, max_boekingen_per_dag, availability_buffer_dagen, deelt_voorraad_met_product_id FROM producten'
   );
   if (!producten.length) return [];
+
+  // Zie migratie 063/haalGekoppeldeProductIds hierboven: in-memory en
+  // bidirectioneel opgebouwd (i.p.v. per product een aparte query), want we
+  // hebben hier toch al alle producten in handen.
+  const gekoppeldPerProduct = new Map();
+  const voegKoppelingToe = (a, b) => {
+    if (!gekoppeldPerProduct.has(a)) gekoppeldPerProduct.set(a, new Set());
+    gekoppeldPerProduct.get(a).add(b);
+  };
+  for (const p of producten) {
+    if (p.deelt_voorraad_met_product_id) {
+      voegKoppelingToe(p.id, p.deelt_voorraad_met_product_id);
+      voegKoppelingToe(p.deelt_voorraad_met_product_id, p.id);
+    }
+  }
 
   // Eén query voor de overlappende boekingen van ALLE producten tegelijk — de
   // buffer-afhankelijke grens zit rechtstreeks in de voorwaarde (elk product
@@ -202,7 +241,14 @@ async function berekenResterendeAantallen(datumStart, datumEinde, exclBoekingId 
   }
 
   return producten.map((product) => {
-    const boekingen = overlappendPerProduct.get(product.id) || [];
+    // Eigen boekingen + die van elk gekoppeld product (zie hierboven) — een
+    // boeking van "Popart 3 delen" telt zo ook mee als bezetting van "Popart
+    // 2 delen" en omgekeerd.
+    const gekoppeldeIds = [...(gekoppeldPerProduct.get(product.id) || [])];
+    const boekingen = [
+      ...(overlappendPerProduct.get(product.id) || []),
+      ...gekoppeldeIds.flatMap((id) => overlappendPerProduct.get(id) || []),
+    ];
     const buffer = product.availability_buffer_dagen || 0;
     let resterend = product.max_boekingen_per_dag;
     for (const dag of dagenTussen(datumStart, datumEinde)) {
