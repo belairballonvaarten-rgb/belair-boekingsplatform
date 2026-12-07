@@ -941,6 +941,7 @@ async function dashboardRenderKaart(data) {
     dashboardKaartInstantie = new google.maps.Map(mapEl, {
       center: { lat: 51.05, lng: 3.85 }, // ongeveer regio Overmere, tot er markers zijn
       zoom: 10,
+      mapTypeId: google.maps.MapTypeId.SATELLITE, // Jonas: kaarten standaard op satelliet i.p.v. gewoon stratenplan
     });
   }
 

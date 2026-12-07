@@ -165,7 +165,12 @@ async function renderKaart(data) {
 
   const mapEl = document.getElementById('scherm-map');
   if (!kaartInstantie) {
-    kaartInstantie = new google.maps.Map(mapEl, { center: { lat: 51.05, lng: 3.85 }, zoom: 10, disableDefaultUI: true });
+    kaartInstantie = new google.maps.Map(mapEl, {
+      center: { lat: 51.05, lng: 3.85 },
+      zoom: 10,
+      disableDefaultUI: true,
+      mapTypeId: google.maps.MapTypeId.SATELLITE, // Jonas: kaarten standaard op satelliet i.p.v. gewoon stratenplan
+    });
   }
   kaartMarkers.forEach((m) => m.setMap(null));
   kaartMarkers = [];
