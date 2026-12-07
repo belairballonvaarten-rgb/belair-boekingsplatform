@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { verstuurOndertekendDocumentPerMail } = require('../utils/ondertekendDocument');
+const { probeerAutomatischGroenTeMarkeren } = require('../utils/automatischGroen');
 
 const router = express.Router();
 
@@ -43,6 +44,14 @@ router.post('/leveringen-app/status-update', asyncHandler(async (req, res) => {
       `INSERT INTO leveringen (boeking_id, levering_voltooid, afhaling_voltooid) VALUES ($1, $2, $3)`,
       [boekingsnummer, leveringVoltooid, afhalingVoltooid]
     );
+  }
+  // Jonas: als de crew-app hier de afhaling als afgerond meldt en het saldo
+  // staat op dat moment al op 0, mag de boeking meteen automatisch groen
+  // komen te staan in het reservatie-overzicht (zie automatischGroen.js) —
+  // anders blijft ze tot een handmatige statuswijziging in de verkeerde kleur
+  // staan, ook al is er eigenlijk niets meer te doen.
+  if (afhalingVoltooid) {
+    await probeerAutomatischGroenTeMarkeren(boekingsnummer, 'Automatisch op groen gezet: afhaling afgerond gemeld door leveringen-app en saldo stond al op 0');
   }
   res.json({ ok: true });
 }));

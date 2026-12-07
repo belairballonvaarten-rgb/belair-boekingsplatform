@@ -7,6 +7,7 @@ const { berekenPrijstabel } = require('../utils/prijstabel');
 const { bepaalZekerAfhalenBoekingIds } = require('../utils/zekerAfhalen');
 const { EFFECTIEVE_DATUM_SQL } = require('../utils/effectieveDatum');
 const { plantAutoSync } = require('../utils/leveringenAppSync');
+const { probeerAutomatischGroenTeMarkeren } = require('../utils/automatischGroen');
 
 const router = express.Router();
 router.use(vereistIngelogd);
@@ -392,6 +393,13 @@ router.put('/:boekingId/voltooid', asyncHandler(async (req, res) => {
   // meteen naar de leveringen-app door, anders loopt die daar uit de pas tot
   // de volgende boekingswijziging dat toevallig alsnog triggert.
   plantAutoSync('levering-afhaling-voltooid');
+  // Jonas: als de afhaling hier voltooid gezet wordt en het saldo staat al op
+  // 0, mag de boeking meteen automatisch groen komen te staan in het
+  // reservatie-overzicht (zie automatischGroen.js) — anders blijft ze tot een
+  // handmatige statuswijziging in de verkeerde kleur staan.
+  if (type === 'afhaling' && voltooid === true) {
+    await probeerAutomatischGroenTeMarkeren(req.params.boekingId, 'Automatisch op groen gezet: afhaling voltooid (Dashboard) en saldo stond al op 0');
+  }
   if (rows[0]) return res.json(rows[0]);
 
   const { rows: nieuw } = await db.query(
