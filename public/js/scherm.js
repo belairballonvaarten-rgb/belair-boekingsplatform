@@ -84,6 +84,30 @@ function renderDag(data) {
   }, 'Niets gepland');
 }
 
+// Groepeert per datum (zelfde datum-header-stijl als de rest van het scherm)
+// — Jonas: "mss de eerst komende leveringen ook opzetten", bovenop Vandaag/
+// Morgen hierboven. De backend liet al lege tussenliggende dagen weg, dus
+// hier gewoon na elkaar tonen, per datum gegroepeerd.
+function renderEerstkomende(items) {
+  const el = document.getElementById('eerstkomende-lijst');
+  if (!items.length) {
+    el.innerHTML = '<p class="leeg">Niets gepland</p>';
+    return;
+  }
+  let huidigeDatum = null;
+  const stukken = [];
+  items.forEach((item) => {
+    if (item.datum !== huidigeDatum) {
+      huidigeDatum = item.datum;
+      stukken.push(`<div class="eerstkomende-datumkop">${fmtDatumLang(huidigeDatum)}</div>`);
+    }
+    const tijd = fmtTijd(item.tijd);
+    const icoon = item.soort === 'levering' ? '📦' : '↩️';
+    stukken.push(`<div class="morgen-item${item.voltooid ? ' voltooid' : ''}">${icoon} <strong>${tijd || '—'}</strong> — ${item.klant_naam} <span class="scherm-item-details">(${adresVan(item)})</span></div>`);
+  });
+  el.innerHTML = stukken.join('');
+}
+
 function renderNakijken(nakijken) {
   renderLijst('nakijken-lijst', nakijken, (p) => {
     const sinds = p.staat_bijgewerkt_op ? fmtDatumLang(p.staat_bijgewerkt_op.slice(0, 10)) : null;
@@ -167,6 +191,7 @@ async function ververs() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     renderDag(data);
+    renderEerstkomende(data.eerstkomende);
     renderNakijken(data.nakijken);
     renderTodos(data.todos);
     renderKaart(data);

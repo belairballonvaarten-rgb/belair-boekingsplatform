@@ -87,6 +87,55 @@ async function haalDag(datum) {
   return { datum, leveringen, ophalingen };
 }
 
+// "Eerstkomende leveringen" (en afhalingen) verder dan morgen — Jonas: "mss
+// de eerst komende leveringen ook opzetten", bovenop de expliciete Vandaag/
+// Morgen-dagen hierboven. Bewust GEEN lege tussenliggende dagen tonen (dus
+// geen "overmorgen: niets gepland" als dat zo is) — gewoon de eerstvolgende
+// paar items, chronologisch, gegroepeerd per datum op het scherm zelf.
+const EERSTKOMENDE_SELECT = `
+  WITH bp_namen AS (
+    SELECT bp.boeking_id,
+           string_agg(p.naam || CASE WHEN bp.aantal > 1 THEN ' (x' || bp.aantal || ')' ELSE '' END, ', ' ORDER BY p.naam) AS producten_namen
+    FROM boeking_producten bp
+    JOIN producten p ON p.id = bp.product_id
+    GROUP BY bp.boeking_id
+  )
+  SELECT * FROM (
+    SELECT b.id, 'levering' AS soort, k.naam AS klant_naam, b.leveringswijze, b.leveringsadres,
+           k.adres AS klant_adres, k.postcode AS klant_postcode, k.gemeente AS klant_gemeente,
+           l.leveringstijd AS tijd, l.voertuig_levering AS voertuig,
+           COALESCE(l.levering_voltooid, false) AS voltooid,
+           ${EFFECTIEVE_DATUM_SQL.levering} AS datum,
+           bp_namen.producten_namen
+    FROM boekingen b
+    JOIN klanten k ON k.id = b.klant_id
+    LEFT JOIN leveringen l ON l.boeking_id = b.id
+    LEFT JOIN bp_namen ON bp_namen.boeking_id = b.id
+    WHERE b.status = ANY($1) AND ${EFFECTIEVE_DATUM_SQL.levering} > $2
+
+    UNION ALL
+
+    SELECT b.id, 'afhaling' AS soort, k.naam AS klant_naam, b.leveringswijze, b.leveringsadres,
+           k.adres AS klant_adres, k.postcode AS klant_postcode, k.gemeente AS klant_gemeente,
+           l.afhaaltijd AS tijd, l.voertuig_afhaling AS voertuig,
+           COALESCE(l.afhaling_voltooid, false) AS voltooid,
+           ${EFFECTIEVE_DATUM_SQL.afhaling} AS datum,
+           bp_namen.producten_namen
+    FROM boekingen b
+    JOIN klanten k ON k.id = b.klant_id
+    LEFT JOIN leveringen l ON l.boeking_id = b.id
+    LEFT JOIN bp_namen ON bp_namen.boeking_id = b.id
+    WHERE b.status = ANY($1) AND ${EFFECTIEVE_DATUM_SQL.afhaling} > $2
+  ) alles
+  ORDER BY datum, tijd NULLS LAST, klant_naam
+  LIMIT $3
+`;
+
+async function haalEerstkomende(vanafDatum, limiet = 10) {
+  const { rows } = await db.query(EERSTKOMENDE_SELECT, [GEPLANDE_STATUSSEN, vanafDatum, limiet]);
+  return rows;
+}
+
 let magazijnLocatieCache = null;
 async function haalMagazijnLocatieOp() {
   if (magazijnLocatieCache) return magazijnLocatieCache;
@@ -104,9 +153,10 @@ router.get('/', asyncHandler(async (req, res) => {
   const vandaag = new Date().toISOString().slice(0, 10);
   const morgenDatum = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const [dagVandaag, dagMorgen, magazijn] = await Promise.all([
+  const [dagVandaag, dagMorgen, eerstkomende, magazijn] = await Promise.all([
     haalDag(vandaag),
     haalDag(morgenDatum),
+    haalEerstkomende(morgenDatum),
     haalMagazijnLocatieOp(),
   ]);
   await Promise.all([
@@ -132,6 +182,7 @@ router.get('/', asyncHandler(async (req, res) => {
     nu: new Date().toISOString(),
     vandaag: dagVandaag,
     morgen: dagMorgen,
+    eerstkomende,
     nakijken,
     todos,
     magazijn: magazijn ? { adres: ONS_MAGAZIJN_ADRES, ...magazijn } : null,

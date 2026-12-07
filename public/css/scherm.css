@@ -144,6 +144,16 @@ html, body {
 .nakijken-item { border-left: 4px solid var(--rood); }
 .todo-item::before { content: "• "; color: var(--groen-licht); }
 
+.eerstkomende-datumkop {
+  color: var(--groen-licht);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+  margin: 0.5rem 0 0.1rem;
+}
+.eerstkomende-datumkop:first-child { margin-top: 0; }
+.morgen-item.voltooid { opacity: 0.55; }
+
 .kaart-wrapper { margin-top: 1rem; flex-shrink: 0; height: 26vh; }
 .scherm-map { width: 100%; height: 100%; border-radius: 10px; overflow: hidden; }
 
