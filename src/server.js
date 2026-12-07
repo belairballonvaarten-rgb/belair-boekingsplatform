@@ -115,6 +115,25 @@ app.use('/api/scherm', schermRoutes);
 // dus dit vraagt nooit een handmatige stap bij het uitbrengen van een update.
 const ASSET_VERSIE = Date.now();
 
+// Overzichtsscherm (public/scherm.html) — zelfde probleem/oplossing als
+// index.html hieronder: scherm.js/scherm.css zouden anders 7 dagen in de
+// cache van de TV-browser blijven hangen na een update, zodat een nieuwe
+// sectie (bv. "Eerstkomende leveringen") wel op de server staat maar het
+// scherm zelf nooit de nieuwe scherm.js ophaalt om ze te tonen. Vóór
+// express.static geregistreerd zodat dit NIET overschaduwd wordt door de
+// statische bestandsserving hieronder (zie ook de uitleg bij index.html).
+let schermHtmlCache = null;
+app.get('/scherm.html', (req, res) => {
+  if (!schermHtmlCache) {
+    const ruw = fs.readFileSync(path.join(__dirname, '..', 'public', 'scherm.html'), 'utf8');
+    schermHtmlCache = ruw
+      .replace('href="/css/scherm.css"', `href="/css/scherm.css?v=${ASSET_VERSIE}"`)
+      .replace('src="/js/scherm.js"', `src="/js/scherm.js?v=${ASSET_VERSIE}"`);
+  }
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(schermHtmlCache);
+});
+
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   index: false,
   maxAge: '7d',
