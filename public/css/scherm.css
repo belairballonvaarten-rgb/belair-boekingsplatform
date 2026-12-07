@@ -43,13 +43,11 @@ html, body {
 }
 
 .scherm-logo { display: flex; align-items: center; gap: 0.9rem; }
-.scherm-logo-bol {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--groen-licht), var(--groen) 70%);
-  box-shadow: 0 0 18px rgba(79, 209, 137, 0.55);
+.scherm-logo-img {
+  height: 3.4rem;
+  width: auto;
   flex-shrink: 0;
+  filter: drop-shadow(0 0 10px rgba(79, 209, 137, 0.35));
 }
 .scherm-logo h1 { margin: 0; font-size: 1.8rem; letter-spacing: 0.02em; }
 .scherm-logo p { margin: 0; color: var(--tekst-zwak); font-size: 0.95rem; }
