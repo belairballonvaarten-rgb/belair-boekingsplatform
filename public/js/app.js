@@ -4127,7 +4127,7 @@ async function openDetail(boekingId) {
               </span>
             </div>
             <div class="prijstabel-rij prijstabel-sub"><span>Incl. BTW (${p.btw_percentage}%)</span><span>${fmtEuro(p.btw_bedrag)}</span></div>
-            <div class="prijstabel-rij"><span>Reeds betaald</span><span>${fmtEuro(p.betaald_bedrag)}</span></div>
+            <div class="prijstabel-rij"><span>Reeds betaald</span><span class="veld-met-wissen">${fmtEuro(p.betaald_bedrag)}${(b.betaling_transacties || []).length ? ' <button type="button" id="btn-laatste-betaling-verwijderen" class="linkbtn gevaar" title="Laatste betaling verwijderen">✕</button>' : ''}</span></div>
             <div class="prijstabel-rij prijstabel-saldo ${p.saldo_openstaand <= 0 ? 'voldaan' : ''}"><span>Openstaand saldo</span><span>${fmtEuro(p.saldo_openstaand)}</span></div>
           </div>
           <form id="form-nieuwe-betaling" class="grid-2">
@@ -4569,6 +4569,34 @@ async function openDetail(boekingId) {
       }
     });
   });
+
+  // Snelknop naast "Reeds betaald" zelf: verwijdert de LAATST geregistreerde
+  // betaling (zonder dat Jonas hiervoor eerst naar de aparte historiek
+  // hieronder moet scrollen/zoeken) — vooral bedoeld om een per ongeluk
+  // geregistreerde/foutief ingegeven betaling meteen weer recht te zetten.
+  // Bij twijfel over WELKE betaling dit precies is, toont de bevestiging
+  // expliciet bedrag + datum (en opmerking indien aanwezig).
+  const btnLaatsteBetalingVerwijderen = document.getElementById('btn-laatste-betaling-verwijderen');
+  if (btnLaatsteBetalingVerwijderen) {
+    btnLaatsteBetalingVerwijderen.addEventListener('click', async () => {
+      const transacties = b.betaling_transacties || [];
+      const laatste = transacties[transacties.length - 1];
+      if (!laatste) return;
+      const omschrijving = `${fmtEuro(laatste.bedrag)} ontvangen op ${fmtDatum(laatste.aangemaakt_op)}${laatste.opmerking ? ' (' + laatste.opmerking + ')' : ''}`;
+      if (!confirm(`Laatste betaling verwijderen?
+
+${omschrijving}`)) return;
+      const elBetalingFout = document.getElementById('betaling-fout');
+      if (elBetalingFout) elBetalingFout.textContent = '';
+      try {
+        await api(`/api/boekingen/${boekingId}/betaling/${laatste.id}`, { method: 'DELETE' });
+        openDetail(boekingId);
+        laadBoekingenOverzicht();
+      } catch (err) {
+        if (elBetalingFout) elBetalingFout.textContent = 'Kon de betaling niet verwijderen: ' + err.message;
+      }
+    });
+  }
 
   document.getElementById('form-locatie').addEventListener('change', async (e) => {
     if (e.target.id !== 'dd-afstand-km') return;
