@@ -4138,6 +4138,7 @@ async function openDetail(boekingId) {
             ? `<button type="button" id="btn-betaling-volledig" class="secundair">✓ Betaald (${fmtEuro(p.saldo_openstaand)})</button>`
             : ''}
           <div class="betaling-log">${betalingLogHtml}</div>
+          <p id="betaling-fout" class="uitleg" style="color:#c0392b"></p>
           <div class="ef-blok">
             <button type="button" class="linkbtn btn-ef" data-boeking-id="${b.id}" data-soort="factuur">🧾 Factuur (EenvoudigFactureren)</button>
             <button type="button" class="linkbtn btn-ef" data-boeking-id="${b.id}" data-soort="betaalverzoek">💳 Betaalverzoek aanmaken</button>
@@ -4554,9 +4555,18 @@ async function openDetail(boekingId) {
   inhoud.querySelectorAll('.btn-betaling-verwijderen').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!confirm('Deze betaling verwijderen?')) return;
-      await api(`/api/boekingen/${boekingId}/betaling/${btn.dataset.id}`, { method: 'DELETE' });
-      openDetail(boekingId);
-      laadBoekingenOverzicht();
+      const elBetalingFout = document.getElementById('betaling-fout');
+      if (elBetalingFout) elBetalingFout.textContent = '';
+      try {
+        await api(`/api/boekingen/${boekingId}/betaling/${btn.dataset.id}`, { method: 'DELETE' });
+        openDetail(boekingId);
+        laadBoekingenOverzicht();
+      } catch (err) {
+        // Zonder dit bleef een mislukte verwijdering (bv. netwerkfout, sessie
+        // verlopen, of een onverwachte serverfout) onzichtbaar: de knop leek
+        // dan simpelweg niets te doen. Toon de fout voortaan expliciet.
+        if (elBetalingFout) elBetalingFout.textContent = 'Kon de betaling niet verwijderen: ' + err.message;
+      }
     });
   });
 
@@ -4773,12 +4783,18 @@ async function openDetail(boekingId) {
     const bedrag = parseFloat(e.target.value);
     if (!bedrag || bedrag <= 0) return;
     const opmerking = document.getElementById('np-betaling-opmerking').value.trim();
-    await api(`/api/boekingen/${boekingId}/betaling`, {
-      method: 'POST',
-      body: JSON.stringify({ bedrag, opmerking: opmerking || null }),
-    });
-    openDetail(boekingId);
-    laadBoekingenOverzicht();
+    const elBetalingFout = document.getElementById('betaling-fout');
+    if (elBetalingFout) elBetalingFout.textContent = '';
+    try {
+      await api(`/api/boekingen/${boekingId}/betaling`, {
+        method: 'POST',
+        body: JSON.stringify({ bedrag, opmerking: opmerking || null }),
+      });
+      openDetail(boekingId);
+      laadBoekingenOverzicht();
+    } catch (err) {
+      if (elBetalingFout) elBetalingFout.textContent = 'Kon de betaling niet registreren: ' + err.message;
+    }
   });
 
   // Snelknop "✓ Betaald": in de meeste gevallen wordt gewoon het volledige
@@ -4788,12 +4804,18 @@ async function openDetail(boekingId) {
   const btnBetalingVolledig = document.getElementById('btn-betaling-volledig');
   if (btnBetalingVolledig) {
     btnBetalingVolledig.addEventListener('click', async () => {
-      await api(`/api/boekingen/${boekingId}/betaling`, {
-        method: 'POST',
-        body: JSON.stringify({ bedrag: p.saldo_openstaand, opmerking: 'Volledig betaald' }),
-      });
-      openDetail(boekingId);
-      laadBoekingenOverzicht();
+      const elBetalingFout = document.getElementById('betaling-fout');
+      if (elBetalingFout) elBetalingFout.textContent = '';
+      try {
+        await api(`/api/boekingen/${boekingId}/betaling`, {
+          method: 'POST',
+          body: JSON.stringify({ bedrag: p.saldo_openstaand, opmerking: 'Volledig betaald' }),
+        });
+        openDetail(boekingId);
+        laadBoekingenOverzicht();
+      } catch (err) {
+        if (elBetalingFout) elBetalingFout.textContent = 'Kon de betaling niet registreren: ' + err.message;
+      }
     });
   }
 
