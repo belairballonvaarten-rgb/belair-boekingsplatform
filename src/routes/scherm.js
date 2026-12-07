@@ -105,7 +105,7 @@ const EERSTKOMENDE_SELECT = `
            k.adres AS klant_adres, k.postcode AS klant_postcode, k.gemeente AS klant_gemeente,
            l.leveringstijd AS tijd, l.voertuig_levering AS voertuig,
            COALESCE(l.levering_voltooid, false) AS voltooid,
-           ${EFFECTIEVE_DATUM_SQL.levering} AS datum,
+           (${EFFECTIEVE_DATUM_SQL.levering})::text AS datum,
            bp_namen.producten_namen
     FROM boekingen b
     JOIN klanten k ON k.id = b.klant_id
@@ -119,7 +119,7 @@ const EERSTKOMENDE_SELECT = `
            k.adres AS klant_adres, k.postcode AS klant_postcode, k.gemeente AS klant_gemeente,
            l.afhaaltijd AS tijd, l.voertuig_afhaling AS voertuig,
            COALESCE(l.afhaling_voltooid, false) AS voltooid,
-           ${EFFECTIEVE_DATUM_SQL.afhaling} AS datum,
+           (${EFFECTIEVE_DATUM_SQL.afhaling})::text AS datum,
            bp_namen.producten_namen
     FROM boekingen b
     JOIN klanten k ON k.id = b.klant_id
