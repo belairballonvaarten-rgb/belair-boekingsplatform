@@ -26,7 +26,7 @@
     <main class="scherm-grid">
       <section class="paneel paneel-groot">
         <h2>Vandaag <span id="vandaag-datum" class="paneel-subtitel"></span></h2>
-        <div class="dag-kolommen">
+        <div id="dag-kolommen-normaal" class="dag-kolommen">
           <div class="dag-kolom">
             <h3>📦 Leveringen <span id="lev-aantal" class="badge-aantal">0</span></h3>
             <div id="lev-lijst" class="item-lijst"><p class="leeg">Niets te doen</p></div>
@@ -34,6 +34,20 @@
           <div class="dag-kolom">
             <h3>↩️ Afhalingen <span id="afh-aantal" class="badge-aantal">0</span></h3>
             <div id="afh-lijst" class="item-lijst"><p class="leeg">Niets te doen</p></div>
+          </div>
+        </div>
+        <!-- Jonas: als er vandaag niets gepland is, splits deze rij dan in
+             een (leeg) "Vandaag"-vakje + de eerstkomende leveringen, zodat
+             vandaag duidelijk leeg is maar de eerstkomende leveringen
+             prominenter staan dan in het kleine paneel in de zijbalk. -->
+        <div id="dag-kolommen-leeg" class="dag-kolommen" hidden>
+          <div class="dag-kolom">
+            <h3>Vandaag</h3>
+            <div class="item-lijst"><p class="leeg">Niets gepland vandaag</p></div>
+          </div>
+          <div class="dag-kolom">
+            <h3>📦 Eerstkomende leveringen</h3>
+            <div id="eerstkomende-lijst-groot" class="item-lijst"><p class="leeg">Niets gepland</p></div>
           </div>
         </div>
         <div id="kaart-wrapper" class="kaart-wrapper" hidden>
@@ -47,7 +61,7 @@
           <div id="morgen-lijst" class="item-lijst item-lijst-compact"><p class="leeg">Niets gepland</p></div>
         </section>
 
-        <section class="paneel">
+        <section id="paneel-eerstkomende-klein" class="paneel">
           <h2>📦 Eerstkomende leveringen</h2>
           <div id="eerstkomende-lijst" class="item-lijst item-lijst-compact"><p class="leeg">Niets gepland</p></div>
         </section>

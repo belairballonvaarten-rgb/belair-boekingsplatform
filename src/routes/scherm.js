@@ -106,6 +106,7 @@ const EERSTKOMENDE_SELECT = `
            l.leveringstijd AS tijd, l.voertuig_levering AS voertuig,
            COALESCE(l.levering_voltooid, false) AS voltooid,
            (${EFFECTIEVE_DATUM_SQL.levering})::text AS datum,
+           l.lat, l.lng, l.geocode_adres,
            bp_namen.producten_namen
     FROM boekingen b
     JOIN klanten k ON k.id = b.klant_id
@@ -120,6 +121,7 @@ const EERSTKOMENDE_SELECT = `
            l.afhaaltijd AS tijd, l.voertuig_afhaling AS voertuig,
            COALESCE(l.afhaling_voltooid, false) AS voltooid,
            (${EFFECTIEVE_DATUM_SQL.afhaling})::text AS datum,
+           l.lat, l.lng, l.geocode_adres,
            bp_namen.producten_namen
     FROM boekingen b
     JOIN klanten k ON k.id = b.klant_id
@@ -161,6 +163,10 @@ router.get('/', asyncHandler(async (req, res) => {
   ]);
   await Promise.all([
     zorgVoorGeocodering(dagVandaag.leveringen), zorgVoorGeocodering(dagVandaag.ophalingen),
+    // Ook de eerstkomende leveringen/afhalingen geocoderen: als "vandaag"
+    // leeg is, toont het scherm deze op de kaart i.p.v. vandaag (zie
+    // scherm.js renderKaart) — dan moeten ze wel een lat/lng hebben.
+    zorgVoorGeocodering(eerstkomende),
   ]);
 
   // Na te kijken kastelen na gebruik: producten.staat = 'vuil' is precies dit

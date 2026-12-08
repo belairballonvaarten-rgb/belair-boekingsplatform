@@ -75,6 +75,7 @@ html, body {
   display: flex;
   flex-direction: column;
 }
+.paneel[hidden] { display: none; }
 .paneel-groot { flex: 1; }
 .paneel-kolom .paneel { flex: 1; }
 
@@ -95,6 +96,11 @@ html, body {
   flex: 1;
   min-height: 0;
 }
+/* .dag-kolommen en .paneel zetten zelf display:grid/flex, wat anders het
+   hidden-attribuut overschrijft (JS zet b.v. #dag-kolommen-leeg.hidden =
+   true/false om te wisselen tussen de normale en de lege-dag-indeling) —
+   zie scherm.js renderDag. */
+.dag-kolommen[hidden] { display: none; }
 .dag-kolom { display: flex; flex-direction: column; min-height: 0; }
 .dag-kolom h3 {
   margin: 0 0 0.5rem;
