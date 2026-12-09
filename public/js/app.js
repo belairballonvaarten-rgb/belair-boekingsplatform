@@ -7331,15 +7331,20 @@ function statRenderLijngrafiekPerMaand(perMaand, perMaandVorigJaar, toonVergelij
   const x = (i) => marge.links + (i / (perMaand.length - 1)) * breedte;
   const y = (waarde) => marge.boven + hoogte - (waarde / niceMax) * hoogte;
 
-  const puntenNaarPolylineEnPunten = (reeks, labelJaar) => {
+  // data-jaar/-maand/-aantal i.p.v. een <title>-tooltip: zie
+  // statBindLijnTooltip hieronder, die op hover een eigen gestileerde
+  // tooltip toont (op vraag van Jonas, naar het voorbeeld van een
+  // gelijkaardig "Bookings By Month"-scherm dat hij liet zien) i.p.v. de
+  // trage/onopvallende browser-eigen title-tooltip.
+  const puntenNaarPolylineEnPunten = (reeks, labelJaar, reeksKlasse) => {
     const polylinePunten = reeks.map((m, i) => `${x(i).toFixed(1)},${y(m.aantal).toFixed(1)}`).join(' ');
-    const punten = reeks.map((m, i) => `<circle class="stat-lijn-punt" cx="${x(i).toFixed(1)}" cy="${y(m.aantal).toFixed(1)}" r="8" fill="transparent"><title>${labelJaar} ${m.label}: ${m.aantal} reservaties</title></circle>`).join('');
+    const punten = reeks.map((m, i) => `<circle class="stat-lijn-punt stat-lijn-punt-${reeksKlasse}" data-jaar="${statEscapeHtml(labelJaar)}" data-maand="${statEscapeHtml(m.label)}" data-aantal="${m.aantal}" cx="${x(i).toFixed(1)}" cy="${y(m.aantal).toFixed(1)}" r="8" fill="transparent"></circle>`).join('');
     const stippen = reeks.map((m, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(m.aantal).toFixed(1)}" r="3"></circle>`).join('');
     return { polylinePunten, punten, stippen };
   };
 
-  const huidig = puntenNaarPolylineEnPunten(perMaand, huidigJaarLabel);
-  const vorig = toonVergelijking ? puntenNaarPolylineEnPunten(perMaandVorigJaar, vorigJaarLabel) : null;
+  const huidig = puntenNaarPolylineEnPunten(perMaand, huidigJaarLabel, 'huidig');
+  const vorig = toonVergelijking ? puntenNaarPolylineEnPunten(perMaandVorigJaar, vorigJaarLabel, 'vorig') : null;
 
   // 4 horizontale gridlines (0, 1/3, 2/3, max) met waarde-labels.
   const gridlines = [0, niceMax / 3, (niceMax / 3) * 2, niceMax].map((waarde) => {
@@ -7378,6 +7383,31 @@ function statRenderLijngrafiekPerMaand(perMaand, perMaandVorigJaar, toonVergelij
       ${huidigeLabels}
       ${vorigeLabels}
     </svg>`;
+}
+
+// Eigen (gestileerde) hover-tooltip voor de punten in de lijngrafiek
+// hierboven — Jonas liet een voorbeeldscherm zien ("Bookings By Month") met
+// precies zo'n eenvoudig kadertje op hover (jaar + "maand : aantal") en
+// vroeg om het "echt zo verfijnd" te houden, dus bewust geen extra franjes
+// (geen kruis-lijnen e.d.) — enkel dit kadertje.
+function statBindLijnTooltip() {
+  const wrap = document.getElementById('stat-grafiek-maand-wrap');
+  const tooltip = document.getElementById('stat-lijn-tooltip');
+  if (!wrap || !tooltip) return;
+  wrap.querySelectorAll('.stat-lijn-punt').forEach((punt) => {
+    punt.addEventListener('mouseenter', () => statToonLijnTooltip(punt, wrap, tooltip));
+    punt.addEventListener('mouseleave', () => { tooltip.hidden = true; });
+  });
+}
+
+function statToonLijnTooltip(punt, wrap, tooltip) {
+  const wrapRect = wrap.getBoundingClientRect();
+  const puntRect = punt.getBoundingClientRect();
+  tooltip.style.left = `${puntRect.left + puntRect.width / 2 - wrapRect.left}px`;
+  tooltip.style.top = `${puntRect.top - wrapRect.top}px`;
+  tooltip.classList.toggle('stat-lijn-tooltip-vorig', punt.classList.contains('stat-lijn-punt-vorig'));
+  tooltip.innerHTML = `<strong>${statEscapeHtml(punt.dataset.jaar)}</strong>${statEscapeHtml(punt.dataset.maand)} : ${statEscapeHtml(punt.dataset.aantal)}`;
+  tooltip.hidden = false;
 }
 
 // Balkgrafiek voor de top-gemeentes/top-producten — horizontale balken
@@ -7504,6 +7534,7 @@ async function laadStatistieken() {
   document.getElementById('stat-grafiek-maand').innerHTML = statRenderLijngrafiekPerMaand(
     data.perMaand, data.perMaandVorigJaar, toonVergelijking, huidigJaarLabel, vorigJaarLabel
   );
+  statBindLijnTooltip();
   // Legende enkel tonen bij twee reeksen — bij één reeks zegt de titel al genoeg.
   const legende = document.getElementById('stat-legende');
   legende.hidden = !toonVergelijking;

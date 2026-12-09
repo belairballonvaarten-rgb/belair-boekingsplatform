@@ -884,7 +884,29 @@ button.secundair { border: 1px solid var(--blauw); color: var(--blauw); backgrou
    tekstkleur (nooit in de lijnkleur — die zit al in de lijn/legende). */
 :root { --stat-vorig-jaar-kleur: #eb6834; }
 .stat-lijngrafiek { width: 100%; }
+.stat-lijngrafiek-wrap { position: relative; }
 .stat-lijn-svg { width: 100%; height: auto; display: block; }
+
+/* Eigen hover-tooltip op de lijngrafiek-punten (zie statBindLijnTooltip in
+   app.js) — bewust eenvoudig gehouden (jaar + "maand : aantal" in een klein
+   kadertje), naar het voorbeeldscherm dat Jonas liet zien. */
+.stat-lijn-tooltip {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  background: #fff;
+  border: 2px solid var(--blauw);
+  border-radius: 6px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  z-index: 20;
+}
+.stat-lijn-tooltip[hidden] { display: none; }
+.stat-lijn-tooltip strong { display: block; }
+.stat-lijn-tooltip.stat-lijn-tooltip-vorig { border-color: var(--stat-vorig-jaar-kleur); }
 .stat-lijn-grid { stroke: var(--rand); stroke-width: 1; }
 .stat-lijn-as-label { font-size: 10px; fill: var(--grijs); font-family: inherit; }
 .stat-lijn-waarde-label { font-size: 10px; fill: var(--grijs); font-family: inherit; }
