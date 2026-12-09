@@ -307,7 +307,11 @@ function fmtDatum(iso) {
 }
 
 function fmtEuro(bedrag) {
-  return `€ ${Math.round(Number(bedrag) || 0)}`;
+  // Jonas: bedragen overal (Dashboard, Statistieken, boekingen, ...) in het
+  // Belgische formaat tonen: punt als duizendtal-scheiding, komma voor de
+  // centen, bv. "€ 1.234,56" i.p.v. de vorige afgeronde "€ 1235".
+  const n = Number(bedrag) || 0;
+  return `€ ${n.toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // Tijdstip-dropdown voor levering/afhaling (zoals in het oude bookingonline.co.uk-
@@ -3677,6 +3681,13 @@ function berekenDatumRange(bereik) {
       const morgen = new Date(vandaag);
       morgen.setDate(morgen.getDate() + 1);
       return [naarISO(morgen), naarISO(morgen)];
+    }
+    // Jonas: "Komende 7 dagen, inclusief vandaag" — dus vandaag + de
+    // volgende 6 dagen (7 dagen in totaal), geen volledige kalenderweek.
+    case 'komende-7-dagen': {
+      const eind = new Date(vandaag);
+      eind.setDate(eind.getDate() + 6);
+      return [naarISO(vandaag), naarISO(eind)];
     }
     case 'vorige-week': {
       const dagVanWeek = (vandaag.getDay() + 6) % 7; // 0 = maandag
