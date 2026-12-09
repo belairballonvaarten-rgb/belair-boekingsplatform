@@ -4016,11 +4016,24 @@ async function openDetail(boekingId) {
   // wat dan foutief vermenigvuldigd werd. Bij het opslaan rekenen we hier
   // gewoon terug naar de stuksprijs (totaal / aantal) — bij aantal 1 is dat
   // toch hetzelfde bedrag, dus geen gedragswijziging daar.
+  // Jonas: in deze tabel moet je ook een product kunnen wissen en het aantal
+  // kunnen aanpassen, i.p.v. daarvoor altijd naar de Producten-kaart hierboven
+  // te moeten gaan — hergebruikt gewoon dezelfde .product-aantal-invoer/
+  // .btn-product-verwijderen klassen (en dus dezelfde al bestaande
+  // event-listeners, zie verderop) als die kaart, enkel met eigen opmaak
+  // (prijstabel-aantal-invoer) om in deze smalle rij te passen. Zelfde
+  // AANTAL_CATEGORIEEN-regel als daar: enkel bij Feestmaterialen/Servies/
+  // Bestek is het aantal effectief aan te passen, de andere producten blijven
+  // op max. 1 exemplaar (gewoon verwijderen + opnieuw toevoegen voor die).
   const prijstabelProductenHtml = b.producten.length
     ? b.producten.map((pr) => {
         const totaal = Number(pr.prijs) * pr.aantal;
         const optieLabel = pr.optie_naam ? ` — ${pr.optie_naam}` : '';
-        return `<div class="prijstabel-rij prijstabel-productregel"><span>${pr.product_naam}${optieLabel}${pr.aantal > 1 ? ' × ' + pr.aantal : ''}</span><span class="prijstabel-prijs-invoer-wrap">€<input type="number" step="0.01" min="0" class="product-prijs-invoer" data-id="${pr.id}" data-aantal="${pr.aantal}" value="${totaal.toFixed(2)}" title="Totaalprijs voor deze regel — hier manueel bij te sturen" /></span></div>`;
+        const magAantalAanpassen = (pr.product_categorieen || []).some((c) => AANTAL_CATEGORIEEN.includes(c));
+        const aantalHtml = magAantalAanpassen
+          ? ` × <input type="number" min="1" class="product-aantal-invoer prijstabel-aantal-invoer" data-id="${pr.id}" value="${pr.aantal}" title="Aantal" />`
+          : (pr.aantal > 1 ? ` × ${pr.aantal}` : '');
+        return `<div class="prijstabel-rij prijstabel-productregel"><span>${pr.product_naam}${optieLabel}${aantalHtml}</span><span class="prijstabel-prijs-invoer-wrap">€<input type="number" step="0.01" min="0" class="product-prijs-invoer" data-id="${pr.id}" data-aantal="${pr.aantal}" value="${totaal.toFixed(2)}" title="Totaalprijs voor deze regel — hier manueel bij te sturen" /><button type="button" class="linkbtn gevaar btn-product-verwijderen" data-id="${pr.id}" title="Product verwijderen">✕</button></span></div>`;
       }).join('')
     : '<div class="prijstabel-rij prijstabel-sub"><span>Geen producten</span><span></span></div>';
 
