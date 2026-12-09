@@ -94,7 +94,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
 
 router.post('/', asyncHandler(async (req, res) => {
   const {
-    naam, klant_type, btw_nummer, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
+    naam, klant_type, btw_nummer, contactpersoon, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
     facturatie_adres, facturatie_postcode, facturatie_gemeente,
   } = req.body;
   if (!naam) return res.status(400).json({ fout: 'Naam is verplicht' });
@@ -103,11 +103,11 @@ router.post('/', asyncHandler(async (req, res) => {
   }
 
   const { rows } = await db.query(
-    `INSERT INTO klanten (naam, klant_type, btw_nummer, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
+    `INSERT INTO klanten (naam, klant_type, btw_nummer, contactpersoon, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
                            facturatie_adres, facturatie_postcode, facturatie_gemeente)
-     VALUES ($1, COALESCE($2, 'particulier'), $3, $4, $5, $6, $7, $8, $9, COALESCE($10, 'nog_niet_gevraagd'), $11, $12, $13)
+     VALUES ($1, COALESCE($2, 'particulier'), $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11, 'nog_niet_gevraagd'), $12, $13, $14)
      RETURNING *`,
-    [naam, klant_type, btw_nummer, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
+    [naam, klant_type, btw_nummer, contactpersoon, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
       facturatie_adres, facturatie_postcode, facturatie_gemeente]
   );
   res.status(201).json(rows[0]);
@@ -115,7 +115,7 @@ router.post('/', asyncHandler(async (req, res) => {
 
 router.put('/:id', asyncHandler(async (req, res) => {
   const {
-    naam, klant_type, btw_nummer, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
+    naam, klant_type, btw_nummer, contactpersoon, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
     facturatie_adres, facturatie_postcode, facturatie_gemeente,
   } = req.body;
   const { rows } = await db.query(
@@ -123,20 +123,21 @@ router.put('/:id', asyncHandler(async (req, res) => {
        naam = COALESCE($1, naam),
        klant_type = COALESCE($2, klant_type),
        btw_nummer = COALESCE($3, btw_nummer),
-       adres = COALESCE($4, adres),
-       adres_lijn2 = COALESCE($5, adres_lijn2),
-       postcode = COALESCE($6, postcode),
-       gemeente = COALESCE($7, gemeente),
-       telefoon = COALESCE($8, telefoon),
-       email = COALESCE($9, email),
-       marketing_opt_in = COALESCE($10, marketing_opt_in),
-       facturatie_adres = COALESCE($11, facturatie_adres),
-       facturatie_postcode = COALESCE($12, facturatie_postcode),
-       facturatie_gemeente = COALESCE($13, facturatie_gemeente),
+       contactpersoon = COALESCE($4, contactpersoon),
+       adres = COALESCE($5, adres),
+       adres_lijn2 = COALESCE($6, adres_lijn2),
+       postcode = COALESCE($7, postcode),
+       gemeente = COALESCE($8, gemeente),
+       telefoon = COALESCE($9, telefoon),
+       email = COALESCE($10, email),
+       marketing_opt_in = COALESCE($11, marketing_opt_in),
+       facturatie_adres = COALESCE($12, facturatie_adres),
+       facturatie_postcode = COALESCE($13, facturatie_postcode),
+       facturatie_gemeente = COALESCE($14, facturatie_gemeente),
        bijgewerkt_op = now()
-     WHERE id = $14
+     WHERE id = $15
      RETURNING *`,
-    [naam, klant_type, btw_nummer, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
+    [naam, klant_type, btw_nummer, contactpersoon, adres, adres_lijn2, postcode, gemeente, telefoon, email, marketing_opt_in,
       facturatie_adres, facturatie_postcode, facturatie_gemeente, req.params.id]
   );
   if (!rows[0]) return res.status(404).json({ fout: 'Klant niet gevonden' });

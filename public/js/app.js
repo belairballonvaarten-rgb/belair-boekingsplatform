@@ -2992,6 +2992,7 @@ async function openKlantDetail(klantId) {
           <div id="klant-gegevens-weergave">
             <div class="detail-rij"><span>Type</span><span>${k.klant_type === 'bedrijf' ? 'Bedrijf' : 'Particulier'}</span></div>
             ${k.klant_type === 'bedrijf' ? `<div class="detail-rij"><span>BTW-nummer</span><span>${k.btw_nummer || '—'}</span></div>` : ''}
+            ${k.klant_type === 'bedrijf' ? `<div class="detail-rij"><span>Contactpersoon</span><span>${k.contactpersoon || '—'}</span></div>` : ''}
             <div class="detail-rij"><span>Telefoon</span><span>${k.telefoon || '—'}</span></div>
             <div class="detail-rij"><span>E-mail</span><span>${k.email || '—'}</span></div>
             <div class="detail-rij"><span>Adres</span><span>${[k.adres, k.adres_lijn2, [k.postcode, k.gemeente].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—'}</span></div>
@@ -3007,6 +3008,7 @@ async function openKlantDetail(klantId) {
               </select>
             </label>
             <label>BTW-nummer (indien bedrijf)<input type="text" id="kb-btw" value="${k.btw_nummer || ''}" /></label>
+            <label id="kb-contactpersoon-wrap" ${k.klant_type === 'bedrijf' ? '' : 'hidden'}>Contactpersoon<input type="text" id="kb-contactpersoon" value="${k.contactpersoon || ''}" /></label>
             <label>Telefoon<input type="text" id="kb-telefoon" value="${k.telefoon || ''}" /></label>
             <label>E-mail<input type="email" id="kb-email" value="${k.email || ''}" /></label>
             <label>Adres<input type="text" id="kb-adres" value="${k.adres || ''}" /></label>
@@ -3049,6 +3051,9 @@ async function openKlantDetail(klantId) {
   });
 
   document.getElementById('kb-postcode').addEventListener('blur', () => vulGemeenteAutomatischIn('kb-postcode', 'kb-gemeente'));
+  document.getElementById('kb-type').addEventListener('change', (e) => {
+    document.getElementById('kb-contactpersoon-wrap').hidden = e.target.value !== 'bedrijf';
+  });
 
   document.getElementById('btn-klant-bewerken').addEventListener('click', () => {
     document.getElementById('klant-gegevens-weergave').hidden = true;
@@ -3069,6 +3074,7 @@ async function openKlantDetail(klantId) {
           naam: document.getElementById('kb-naam').value.trim() || null,
           klant_type: document.getElementById('kb-type').value,
           btw_nummer: document.getElementById('kb-btw').value.trim() || null,
+          contactpersoon: document.getElementById('kb-contactpersoon').value.trim() || null,
           telefoon: document.getElementById('kb-telefoon').value.trim() || null,
           email: document.getElementById('kb-email').value.trim() || null,
           adres: document.getElementById('kb-adres').value.trim() || null,
@@ -5818,6 +5824,9 @@ function voegProductRijToe(productId, aantal = 1, optieKeuzeId = null) {
 }
 
 document.getElementById('nk-postcode').addEventListener('blur', () => vulGemeenteAutomatischIn('nk-postcode', 'nk-gemeente'));
+document.getElementById('nk-type').addEventListener('change', (e) => {
+  document.getElementById('nk-contactpersoon-wrap').hidden = e.target.value !== 'bedrijf';
+});
 
 // Formulier indienen
 document.getElementById('form-nieuwe-boeking').addEventListener('submit', async (e) => {
@@ -5837,6 +5846,7 @@ document.getElementById('form-nieuwe-boeking').addEventListener('submit', async 
           naam,
           klant_type: document.getElementById('nk-type').value,
           btw_nummer: document.getElementById('nk-btw').value || null,
+          contactpersoon: document.getElementById('nk-contactpersoon').value || null,
           telefoon: document.getElementById('nk-telefoon').value || null,
           email: document.getElementById('nk-email').value || null,
           adres: document.getElementById('nk-adres').value || null,
@@ -5889,6 +5899,7 @@ document.getElementById('form-nieuwe-boeking').addEventListener('submit', async 
     );
 
     document.getElementById('form-nieuwe-boeking').reset();
+    document.getElementById('nk-contactpersoon-wrap').hidden = true;
     document.getElementById('producten-rijen').innerHTML = '';
     document.getElementById('klant-id').value = '';
     document.getElementById('klant-geselecteerd').hidden = true;
