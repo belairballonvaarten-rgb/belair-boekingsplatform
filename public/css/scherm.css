@@ -53,6 +53,20 @@ html, body {
 .scherm-logo p { margin: 0; color: var(--tekst-zwak); font-size: 0.95rem; }
 
 .scherm-klok { text-align: right; }
+
+.scherm-aanvragen-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  background: rgba(224, 90, 78, 0.12);
+  border: 1px solid var(--rood);
+  border-radius: 12px;
+  padding: 0.5rem 1.1rem;
+}
+.scherm-aanvragen-badge[hidden] { display: none; }
+.scherm-aanvragen-icoon { font-size: 1.7rem; }
+.scherm-aanvragen-aantal { font-size: 1.7rem; font-weight: 700; color: var(--rood); line-height: 1; font-variant-numeric: tabular-nums; }
+.scherm-aanvragen-label { font-size: 0.8rem; color: var(--tekst-zwak); white-space: nowrap; }
 .klok-tijd { font-size: 3.2rem; font-weight: 700; line-height: 1; color: var(--groen-licht); font-variant-numeric: tabular-nums; }
 .klok-datum { font-size: 1.1rem; color: var(--tekst-zwak); text-transform: capitalize; margin-top: 0.3rem; }
 

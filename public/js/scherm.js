@@ -172,6 +172,17 @@ function renderEerstkomendeGroot(items) {
   el.innerHTML = stukken.join('');
 }
 
+// Jonas: "een kleine blok voor Aanvragen inbox: met daarin het aantal niet
+// verwerkte aanvragen" — bewust verborgen als het er 0 zijn (zie CSS), zodat
+// het scherm enkel opvalt als er effectief iets binnenkwam.
+function renderAanvragenBadge(aantal) {
+  const el = document.getElementById('aanvragen-badge');
+  const getalEl = document.getElementById('aanvragen-aantal');
+  if (!el || !getalEl) return;
+  getalEl.textContent = aantal;
+  el.hidden = !(aantal > 0);
+}
+
 function renderNakijken(nakijken) {
   renderLijst('nakijken-lijst', nakijken, (p) => {
     const sinds = p.staat_bijgewerkt_op ? fmtDatumLang(p.staat_bijgewerkt_op.slice(0, 10)) : null;
@@ -273,6 +284,7 @@ async function ververs() {
     const data = await resp.json();
     renderDag(data);
     renderEerstkomende(data.eerstkomende);
+    renderAanvragenBadge(data.aanvragenAantal);
     renderNakijken(data.nakijken);
     renderTodos(data.todos);
     renderKaart(data);

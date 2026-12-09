@@ -17,6 +17,19 @@
           <p>Magazijn — overzicht</p>
         </div>
       </div>
+      <!-- Jonas: "een kleine blok voor Aanvragen inbox: met daarin het
+           aantal niet verwerkte aanvragen", zodat hij dit ook ziet zonder op
+           de planning/Aanvragen-inbox zelf te zitten — bewust verborgen
+           (hidden) als er niets is, zodat het scherm niet voortdurend een
+           blok met "0" toont. -->
+      <div id="aanvragen-badge" class="scherm-aanvragen-badge" hidden>
+        <span class="scherm-aanvragen-icoon">📥</span>
+        <div>
+          <div id="aanvragen-aantal" class="scherm-aanvragen-aantal">0</div>
+          <div class="scherm-aanvragen-label">Nieuwe aanvragen</div>
+        </div>
+      </div>
+
       <div class="scherm-klok">
         <div id="klok-tijd" class="klok-tijd">--:--:--</div>
         <div id="klok-datum" class="klok-datum">—</div>

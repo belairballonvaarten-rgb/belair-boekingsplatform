@@ -155,12 +155,19 @@ router.get('/', asyncHandler(async (req, res) => {
   const vandaag = new Date().toISOString().slice(0, 10);
   const morgenDatum = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const [dagVandaag, dagMorgen, eerstkomende, magazijn] = await Promise.all([
+  const [dagVandaag, dagMorgen, eerstkomende, magazijn, aanvragenTelling] = await Promise.all([
     haalDag(vandaag),
     haalDag(morgenDatum),
     haalEerstkomende(morgenDatum),
     haalMagazijnLocatieOp(),
+    // Jonas: "een kleine blok voor Aanvragen inbox: met daarin het aantal
+    // niet verwerkte aanvragen" — zodat hij ook zonder op de planning/
+    // Aanvragen-inbox te zitten ziet of er iets binnenkwam. 'nieuw' en
+    // 'in_behandeling' zijn exact de twee statussen die de Aanvragen-inbox
+    // zelf als "nog te verwerken" telt (zie verversAanvragenBadge in app.js).
+    db.query(`SELECT COUNT(*) FROM boekingen WHERE status IN ('nieuw', 'in_behandeling')`),
   ]);
+  const aanvragenAantal = parseInt(aanvragenTelling.rows[0].count, 10);
   await Promise.all([
     zorgVoorGeocodering(dagVandaag.leveringen), zorgVoorGeocodering(dagVandaag.ophalingen),
     // Ook de eerstkomende leveringen/afhalingen geocoderen: als "vandaag"
@@ -191,6 +198,7 @@ router.get('/', asyncHandler(async (req, res) => {
     eerstkomende,
     nakijken,
     todos,
+    aanvragenAantal,
     magazijn: magazijn ? { adres: ONS_MAGAZIJN_ADRES, ...magazijn } : null,
     googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || null,
   });
