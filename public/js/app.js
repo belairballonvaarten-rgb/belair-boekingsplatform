@@ -4792,14 +4792,19 @@ ${omschrijving}`)) return;
 
   // Aantal per productregel (enkel bij Feestmaterialen/Servies/Bestek, zie
   // AANTAL_CATEGORIEEN) — ook ná het toevoegen nog manueel bij te sturen.
+  // Gebruikt apiMetOverboekenRetry (zelfde als dossierProductToevoegen
+  // hierboven): als het nieuwe aantal niet meer past, krijgt Jonas hier nu
+  // ook de "Toch doorzetten?"-bevestiging i.p.v. enkel een foutmelding zonder
+  // enige manier om dit te overrulen.
   inhoud.querySelectorAll('.product-aantal-invoer').forEach((el) => {
     el.addEventListener('change', async () => {
       const nieuwAantal = parseInt(el.value, 10) || 1;
       try {
-        await api(`/api/boekingen/${boekingId}/producten/${el.dataset.id}`, {
-          method: 'PUT',
-          body: JSON.stringify({ aantal: nieuwAantal }),
-        });
+        await apiMetOverboekenRetry(
+          `/api/boekingen/${boekingId}/producten/${el.dataset.id}`,
+          { method: 'PUT' },
+          { aantal: nieuwAantal }
+        );
         toonToast('Aantal opgeslagen');
         await openDetail(boekingId);
         laadBoekingenOverzicht();
