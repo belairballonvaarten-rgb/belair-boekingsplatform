@@ -219,6 +219,27 @@
           </div>
           <div id="planning-ophalingen-lijst" class="planning-kolom"></div>
         </div>
+        <div class="dashboard-kolom">
+          <h3>📌 Persoonlijke items <span id="planning-aantal-agenda" class="stat-categorie-totaal"></span></h3>
+          <div class="planning-kolom-acties">
+            <button type="button" id="btn-planning-agenda-toevoegen" class="linkbtn">+ Item toevoegen</button>
+          </div>
+          <form id="form-planning-agenda" class="planning-agenda-form" hidden>
+            <input type="hidden" id="pa-id" />
+            <label>Titel<input type="text" id="pa-titel" placeholder="bv. Beurs XYZ" /></label>
+            <label>Omschrijving (optioneel)<textarea id="pa-omschrijving" rows="2"></textarea></label>
+            <div class="grid-2">
+              <label>Van<input type="date" id="pa-datum-start" /></label>
+              <label>Tot<input type="date" id="pa-datum-einde" /></label>
+            </div>
+            <div class="form-acties">
+              <button type="submit">Opslaan</button>
+              <button type="button" id="btn-planning-agenda-annuleren" class="linkbtn">Annuleren</button>
+            </div>
+            <p id="planning-agenda-fout" class="foutmelding"></p>
+          </form>
+          <div id="planning-agenda-lijst" class="planning-kolom"></div>
+        </div>
       </div>
     </section>
 

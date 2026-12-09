@@ -28,6 +28,7 @@ const mailTemplatesRoutes = require('./routes/mail-templates');
 const klantBevestigingRoutes = require('./routes/klant-bevestiging');
 const productInfoPubliekRoutes = require('./routes/product-info-publiek');
 const todoRoutes = require('./routes/todo');
+const agendaRoutes = require('./routes/agenda');
 const schermRoutes = require('./routes/scherm');
 const { startPeriodiekeSync } = require('./utils/leveringenAppSync');
 const { startPeriodiekeDropboxSync } = require('./utils/dropboxSync');
@@ -90,6 +91,7 @@ app.use('/api/voertuigen', voertuigenRoutes);
 app.use('/api/planning', planningRoutes);
 app.use('/api/dagoverzicht', dagoverzichtRoutes);
 app.use('/api/todo', todoRoutes);
+app.use('/api/agenda-items', agendaRoutes);
 app.use('/api/crew', crewRoutes);
 app.use('/api/mail-templates', mailTemplatesRoutes);
 // Publiek (geen login) — de "Ik bevestig"-knop in de aanvraagbevestigingsmail

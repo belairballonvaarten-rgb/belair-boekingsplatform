@@ -1022,6 +1022,9 @@ button.secundair { border: 1px solid var(--blauw); color: var(--blauw); backgrou
 .dashboard-datumgroep-kop:first-child { margin-top: 0; border-top: none; padding-top: 0; }
 .dashboard-map { width: 100%; height: 320px; border-radius: 8px; border: 1px solid var(--rand); margin-bottom: 1.5rem; background: var(--grijs-licht); }
 .dashboard-kolommen { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+/* Planning krijgt er een derde kolom bij (Persoonlijke items, zie
+   #planning-agenda-lijst) — enkel daar 3 kolommen, Dashboard blijft op 2. */
+#planning-dashboard-kolommen { grid-template-columns: 1fr 1fr 1fr; }
 /* Zonder dit blijft een grid-kolom minstens zo breed als haar inhoud "wil"
    zijn (default min-width: auto bij grid-items), waardoor een kaart met veel
    vaste-breedte velden (tijd + voertuig + ...) de hele pagina breder duwt i.p.v.
@@ -1191,6 +1194,16 @@ button.secundair { border: 1px solid var(--blauw); color: var(--blauw); backgrou
 .todo-item span.todo-tekst { flex: 1 1 auto; word-break: break-word; }
 .todo-item.todo-afgewerkt span.todo-tekst { text-decoration: line-through; color: var(--grijs); }
 .todo-item button.verwijder { background: none; border: none; color: var(--rood); font-weight: 700; cursor: pointer; padding: 0 0.2rem; flex-shrink: 0; }
+
+/* Planning — Persoonlijke agendapunten (zie planningAgendaItemHtml in app.js) */
+.agenda-item { padding: 0.5rem 0; border-bottom: 1px solid var(--rand); }
+.agenda-item:last-child { border-bottom: none; }
+.agenda-item-kop { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+.agenda-item-acties { flex-shrink: 0; display: flex; gap: 0.3rem; white-space: nowrap; }
+.agenda-item-acties button.verwijder { background: none; border: none; color: var(--rood); font-weight: 700; cursor: pointer; padding: 0 0.2rem; }
+.agenda-item-periode { font-size: 0.82rem; color: var(--grijs); }
+.agenda-item-omschrijving { font-size: 0.85rem; margin-top: 0.15rem; word-break: break-word; }
+.planning-agenda-form { margin: 0.5rem 0; padding: 0.6rem; background: var(--grijs-licht); border-radius: 8px; }
 .todo-toevoegen { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
 .todo-toevoegen input { margin-top: 0; }
 .todo-toevoegen button { white-space: nowrap; padding: 0.55rem 1rem; }

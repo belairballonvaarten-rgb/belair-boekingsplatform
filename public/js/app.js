@@ -1778,6 +1778,125 @@ async function laadPlanning() {
     planningRenderKolom(leveringenEl, data.leveringen, 'levering');
     planningRenderKolom(ophalingenEl, data.ophalingen, 'afhaling');
   }
+
+  // Persoonlijke agendapunten (zie onder) — los van leveringen/ophalingen,
+  // dus een eigen, niet-blokkerende laadbeurt.
+  laadPlanningAgenda();
+}
+
+// ============================================================
+// PLANNING — Persoonlijke agendapunten (zie migratie 066/routes/agenda.js):
+// losse items zoals "we nemen deel aan een beurs", getoond als derde kolom
+// naast Te leveren/Af te halen. Bewust een platte, ongegroepeerde lijst
+// (geen voertuigen/volgorde hier, zie planningRenderKolom/-BereikKolom
+// hierboven voor dat stuk) — meegeladen voor dezelfde dag/periode als de
+// rest van Planning.
+// ============================================================
+function planningAgendaItemHtml(item) {
+  const periodeLabel = item.datum_start === item.datum_einde
+    ? fmtDatum(item.datum_start)
+    : `${fmtDatum(item.datum_start)} – ${fmtDatum(item.datum_einde)}`;
+  return `
+    <div class="agenda-item" data-id="${item.id}" data-titel="${escapeHtmlVeilig(item.titel)}" data-omschrijving="${escapeHtmlVeilig(item.omschrijving || '')}" data-datum-start="${item.datum_start}" data-datum-einde="${item.datum_einde}">
+      <div class="agenda-item-kop">
+        <strong>${escapeHtmlVeilig(item.titel)}</strong>
+        <span class="agenda-item-acties">
+          <button type="button" class="linkbtn agenda-bewerken" title="Bewerken">✎</button>
+          <button type="button" class="verwijder agenda-verwijderen" title="Verwijderen">✕</button>
+        </span>
+      </div>
+      <div class="agenda-item-periode">${periodeLabel}</div>
+      ${item.omschrijving ? `<div class="agenda-item-omschrijving">${escapeHtmlVeilig(item.omschrijving)}</div>` : ''}
+    </div>`;
+}
+
+// item = null -> nieuw item (datums voorgesteld o.b.v. de dag/periode die
+// Planning nu toont); item = bestaand object -> bewerken, formulier
+// voorgevuld. Zelfde formulier voor beide (enkel pa-id maakt het verschil
+// tussen POST en PUT bij het opslaan, zie hieronder).
+function planningAgendaFormToon(item) {
+  const standaardDatum = (planningModus === 'bereik' ? planningBereikVanaf : planningHuidigeDatum) || planningVandaagIso();
+  document.getElementById('pa-id').value = item ? item.id : '';
+  document.getElementById('pa-titel').value = item ? item.titel : '';
+  document.getElementById('pa-omschrijving').value = item ? (item.omschrijving || '') : '';
+  document.getElementById('pa-datum-start').value = item ? item.datum_start : standaardDatum;
+  document.getElementById('pa-datum-einde').value = item ? item.datum_einde : standaardDatum;
+  document.getElementById('planning-agenda-fout').textContent = '';
+  document.getElementById('form-planning-agenda').hidden = false;
+}
+
+function planningAgendaFormVerbergen() {
+  document.getElementById('form-planning-agenda').hidden = true;
+}
+
+document.getElementById('btn-planning-agenda-toevoegen').addEventListener('click', () => planningAgendaFormToon(null));
+document.getElementById('btn-planning-agenda-annuleren').addEventListener('click', planningAgendaFormVerbergen);
+
+document.getElementById('form-planning-agenda').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const elFout = document.getElementById('planning-agenda-fout');
+  elFout.textContent = '';
+  const id = document.getElementById('pa-id').value;
+  const datumStart = document.getElementById('pa-datum-start').value;
+  const body = {
+    titel: document.getElementById('pa-titel').value.trim(),
+    omschrijving: document.getElementById('pa-omschrijving').value.trim() || null,
+    datum_start: datumStart,
+    datum_einde: document.getElementById('pa-datum-einde').value || datumStart,
+  };
+  if (!body.titel) { elFout.textContent = 'Titel is verplicht.'; return; }
+  if (!body.datum_start) { elFout.textContent = 'Kies een datum.'; return; }
+  try {
+    if (id) {
+      await api(`/api/agenda-items/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    } else {
+      await api('/api/agenda-items', { method: 'POST', body: JSON.stringify(body) });
+    }
+    planningAgendaFormVerbergen();
+    laadPlanningAgenda();
+  } catch (err) {
+    elFout.textContent = err.message;
+  }
+});
+
+function planningAgendaKoppelActies(container) {
+  container.querySelectorAll('.agenda-bewerken').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const regel = btn.closest('.agenda-item');
+      planningAgendaFormToon({
+        id: regel.dataset.id,
+        titel: regel.dataset.titel,
+        omschrijving: regel.dataset.omschrijving,
+        datum_start: regel.dataset.datumStart,
+        datum_einde: regel.dataset.datumEinde,
+      });
+    });
+  });
+  container.querySelectorAll('.agenda-verwijderen').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const regel = btn.closest('.agenda-item');
+      if (!confirm('Dit agendapunt verwijderen?')) return;
+      try {
+        await api(`/api/agenda-items/${regel.dataset.id}`, { method: 'DELETE' });
+        laadPlanningAgenda();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  });
+}
+
+async function laadPlanningAgenda() {
+  const container = document.getElementById('planning-agenda-lijst');
+  if (!container) return;
+  const items = planningModus === 'bereik'
+    ? await api(`/api/agenda-items?vanaf=${planningBereikVanaf}&tot=${planningBereikTot}`)
+    : await api(`/api/agenda-items?datum=${planningHuidigeDatum}`);
+  document.getElementById('planning-aantal-agenda').textContent = `(${items.length})`;
+  container.innerHTML = items.length
+    ? items.map(planningAgendaItemHtml).join('')
+    : '<p class="leeg-bericht">Geen persoonlijke items.</p>';
+  planningAgendaKoppelActies(container);
 }
 
 document.getElementById('planning-datum').addEventListener('change', (e) => planningGaNaarDag(e.target.value));
