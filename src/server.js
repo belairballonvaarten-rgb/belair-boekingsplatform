@@ -216,17 +216,14 @@ async function main() {
   // gewoon niets zolang DROPBOX_APP_KEY/_APP_SECRET/_REFRESH_TOKEN nog niet
   // ingesteld zijn bij Render.
   startPeriodiekeDropboxSync();
-  // TIJDELIJK UITGESCHAKELD (9/12/2026): deze deed op elke opstart een
-  // "SELECT * FROM elke tabel" ineens in het geheugen (incl. de BYTEA-
-  // certificaat-/infofiche-/logboek-bestanden bij producten EN de
-  // base64-fotodata in leveringen_fotos) gevolgd door één grote
-  // JSON.stringify() van alles samen — dat deed de Render-instance (512MB)
-  // meteen uit zijn geheugen lopen en in een crash-loop belanden
-  // ("Ran out of memory while running your code", herhaaldelijk, 9/12/2026
-  // vanaf 17u22). Terug aanzetten zodra utils/volledigeBackupSync.js
-  // herschreven is om per tabel/bestand te verwerken i.p.v. alles
-  // tegelijk in het geheugen op te bouwen.
-  // startPeriodiekeVolledigeBackup();
+  // Volledige databank-back-up om de 3 dagen naar Dropbox (zie
+  // utils/volledigeBackupSync.js/migratie 064) — HERSCHREVEN op 9/12/2026
+  // nadat de eerste versie de Render-instance (512MB) deed crashen (zie
+  // uitgebreide uitleg bovenaan utils/volledigeBackupSync.js): verwerkt nu
+  // tabel per tabel en bestand per bestand i.p.v. alles tegelijk in het
+  // geheugen op te bouwen, en slaat de zware foto-kolom (leveringen_fotos)
+  // bewust over.
+  startPeriodiekeVolledigeBackup();
   // Wekelijkse veiligheidsmail naar alle admins met de eerstkomende
   // reservaties (zie utils/reservatiesExportMail.js/migratie 064) — doet
   // niets zolang de Microsoft 365-mailkoppeling niet ingesteld is. Gebruikt
