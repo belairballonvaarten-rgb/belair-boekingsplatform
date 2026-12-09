@@ -159,4 +159,9 @@ module.exports = {
   isGeconfigureerd,
   backupPlanningNaarDropbox,
   startPeriodiekeDropboxSync,
+  // Herbruikt door utils/volledigeBackupSync.js (de 3-dagelijkse volledige
+  // databank-back-up) — zelfde Dropbox-map/upload-aanpak, geen reden om de
+  // token-/upload-logica te verdubbelen.
+  uploadBestand,
+  BACKUP_MAP,
 };
