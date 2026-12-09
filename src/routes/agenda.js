@@ -13,10 +13,15 @@ router.use(vereistIngelogd);
 
 const isoRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-// Zelfde twee weergavemodi als Planning (src/routes/planning.js): één
-// specifieke dag (?datum=), of een periode (?vanaf=&tot=) — een item telt
-// mee zodra het overlapt met de opgevraagde dag/periode, ongeacht of het
-// er volledig binnen valt.
+// FIX (Jonas: "persoonlijke items werken niet" — een item voor een beurs
+// binnenkort toegevoegd terwijl Planning op een andere dag/periode stond,
+// en het item verscheen nergens): de kolom op Planning toont deze items nu
+// NIET langer gefilterd op de dag/periode die je daar toevallig aan het
+// bekijken bent, maar gewoon altijd alle lopende + nog komende items (zie
+// ?vanaf= hieronder, zonder ?tot=) — net zoals Jonas een beurs "gewoon op de
+// planning" wil zien staan, ongeacht welke leverdag hij op dat moment
+// bekijkt. ?datum= en ?vanaf=&tot= (hieronder) blijven bestaan voor eventueel
+// ander gebruik, maar de Planning-pagina zelf roept enkel nog ?vanaf= op.
 router.get('/', asyncHandler(async (req, res) => {
   const vanaf = isoRegex.test(req.query.vanaf || '') ? req.query.vanaf : null;
   const tot = isoRegex.test(req.query.tot || '') ? req.query.tot : null;
@@ -24,6 +29,15 @@ router.get('/', asyncHandler(async (req, res) => {
     const { rows } = await db.query(
       `SELECT * FROM agenda_items WHERE datum_start <= $2 AND datum_einde >= $1 ORDER BY datum_start, titel`,
       [vanaf, tot]
+    );
+    return res.json(rows);
+  }
+  if (vanaf) {
+    // Open einde: alles dat nog loopt of nog moet komen vanaf deze datum —
+    // geen bovengrens, dus een item blijft gewoon zichtbaar tot het voorbij is.
+    const { rows } = await db.query(
+      `SELECT * FROM agenda_items WHERE datum_einde >= $1 ORDER BY datum_start, titel`,
+      [vanaf]
     );
     return res.json(rows);
   }

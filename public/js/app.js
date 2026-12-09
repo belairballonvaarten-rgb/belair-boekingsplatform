@@ -1810,12 +1810,13 @@ function planningAgendaItemHtml(item) {
     </div>`;
 }
 
-// item = null -> nieuw item (datums voorgesteld o.b.v. de dag/periode die
-// Planning nu toont); item = bestaand object -> bewerken, formulier
-// voorgevuld. Zelfde formulier voor beide (enkel pa-id maakt het verschil
-// tussen POST en PUT bij het opslaan, zie hieronder).
+// item = null -> nieuw item (datums voorgesteld als vandaag — deze kolom is
+// bewust LOS van de dag/periode die Planning daarboven toont, zie
+// laadPlanningAgenda hieronder); item = bestaand object -> bewerken,
+// formulier voorgevuld. Zelfde formulier voor beide (enkel pa-id maakt het
+// verschil tussen POST en PUT bij het opslaan, zie hieronder).
 function planningAgendaFormToon(item) {
-  const standaardDatum = (planningModus === 'bereik' ? planningBereikVanaf : planningHuidigeDatum) || planningVandaagIso();
+  const standaardDatum = planningVandaagIso();
   document.getElementById('pa-id').value = item ? item.id : '';
   document.getElementById('pa-titel').value = item ? item.titel : '';
   document.getElementById('pa-omschrijving').value = item ? (item.omschrijving || '') : '';
@@ -1886,12 +1887,23 @@ function planningAgendaKoppelActies(container) {
   });
 }
 
+// FIX (Jonas: een beurs toegevoegd terwijl Planning op een andere dag/
+// periode stond, en het item verscheen nergens): bewust GEEN filter op
+// planningHuidigeDatum/planningModus meer — deze kolom toont altijd gewoon
+// alle lopende + nog komende persoonlijke items (?vanaf=vandaag, geen
+// bovengrens), ongeacht welke dag/periode je daarboven aan het bekijken bent.
+// Verlopen items (datum_einde in het verleden) vallen vanzelf weg, geen
+// aparte opruiming nodig.
 async function laadPlanningAgenda() {
   const container = document.getElementById('planning-agenda-lijst');
   if (!container) return;
-  const items = planningModus === 'bereik'
-    ? await api(`/api/agenda-items?vanaf=${planningBereikVanaf}&tot=${planningBereikTot}`)
-    : await api(`/api/agenda-items?datum=${planningHuidigeDatum}`);
+  let items;
+  try {
+    items = await api(`/api/agenda-items?vanaf=${planningVandaagIso()}`);
+  } catch (err) {
+    container.innerHTML = `<p class="leeg-bericht">Kon persoonlijke items niet laden: ${err.message}</p>`;
+    return;
+  }
   document.getElementById('planning-aantal-agenda').textContent = `(${items.length})`;
   container.innerHTML = items.length
     ? items.map(planningAgendaItemHtml).join('')
