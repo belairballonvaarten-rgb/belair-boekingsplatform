@@ -4926,9 +4926,24 @@ ${omschrijving}`)) return;
   // hierboven) — bij het opslaan rekenen we terug naar de stuksprijs die de
   // server effectief bijhoudt (totaal / aantal; bij aantal 1 blijft dat
   // gewoon hetzelfde bedrag).
+  // FIX (Jonas: "plots zet hij daar getallen die totaal niet kloppen met wat
+  // ik ingeef"): het aantal waarmee hier terug naar de stuksprijs gerekend
+  // werd, was het aantal zoals het stond toen DEZE pagina werd opgebouwd
+  // (vastgezet in een closure-variabele bij het aanmaken van de listener) —
+  // niet noodzakelijk meer het aantal dat je ziet staan op het moment dat je
+  // de prijs wijzigt. Sinds het aantal-veld (hieronder) nu ook vlak naast dit
+  // prijsveld in dezelfde rij staat, is het net heel verleidelijk om eerst
+  // het aantal en meteen daarna de prijs aan te passen zonder te wachten tot
+  // de pagina na het aantal herladen is — met zo'n verouderd aantal gaf dat
+  // een volledig verkeerde stuksprijs, die bij de volgende herlading (met het
+  // intussen wél bijgewerkte aantal) tot een totaal leidde dat nergens meer
+  // op leek. Nu wordt het aantal-veld van dezelfde regel altijd LIVE
+  // afgelezen op het moment zelf, i.p.v. een verouderde momentopname.
   inhoud.querySelectorAll('.product-prijs-invoer').forEach((el) => {
-    const aantal = Number(el.dataset.aantal) || 1;
     el.addEventListener('change', () => {
+      const rij = el.closest('.prijstabel-productregel');
+      const aantalVeld = rij ? rij.querySelector('.product-aantal-invoer') : null;
+      const aantal = aantalVeld ? (parseInt(aantalVeld.value, 10) || 1) : (Number(el.dataset.aantal) || 1);
       const totaal = el.value !== '' ? parseFloat(el.value) : 0;
       slaProductEenheidsprijsOp(el.dataset.id, totaal / aantal);
     });
