@@ -562,8 +562,13 @@ function ontleedAdres(b) {
   };
 }
 
-router.get('/export.csv', asyncHandler(async (req, res) => {
-  const { where, params } = bouwBoekingenFilter(req.query);
+// Bouwt de CSV-tekst zelf op (zonder HTTP-respons) — herbruikt door zowel
+// de '/export.csv'-route hieronder (Jonas die zelf manueel exporteert vanuit
+// het beheerscherm) als utils/reservatiesExportMail.js (de wekelijkse
+// automatische veiligheidsmail met de eerstkomende reservaties, zie migratie
+// 064), zodat beide altijd exact dezelfde kolommen/opbouw gebruiken.
+async function genereerBoekingenCsv(query) {
+  const { where, params } = bouwBoekingenFilter(query);
   const { rows } = await db.query(
     `${BOEKINGEN_OVERZICHT_SELECT} ${where} ORDER BY b.gewenste_datum_start ASC`,
     params
@@ -588,7 +593,11 @@ router.get('/export.csv', asyncHandler(async (req, res) => {
     ].map(csvVeld).join(';'));
   }
   // BOM vooraan zodat Excel het bestand herkent als UTF-8 (anders lopen accenten fout).
-  const csv = '﻿' + regels.join('\r\n');
+  return { csv: '﻿' + regels.join('\r\n'), aantalRijen: rows.length };
+}
+
+router.get('/export.csv', asyncHandler(async (req, res) => {
+  const { csv } = await genereerBoekingenCsv(req.query);
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="belair-boekingen.csv"`);
@@ -1513,3 +1522,5 @@ router.post('/:id/status', asyncHandler(async (req, res) => {
 // meegegeven op de router zelf i.p.v. enkel intern hier gebruikt.
 module.exports = router;
 module.exports.haalIngevuldeTemplateOp = haalIngevuldeTemplateOp;
+// Herbruikt door utils/reservatiesExportMail.js (wekelijkse veiligheidsmail).
+module.exports.genereerBoekingenCsv = genereerBoekingenCsv;

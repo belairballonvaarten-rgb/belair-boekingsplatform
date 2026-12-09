@@ -32,6 +32,8 @@ const agendaRoutes = require('./routes/agenda');
 const schermRoutes = require('./routes/scherm');
 const { startPeriodiekeSync } = require('./utils/leveringenAppSync');
 const { startPeriodiekeDropboxSync } = require('./utils/dropboxSync');
+const { startPeriodiekeVolledigeBackup } = require('./utils/volledigeBackupSync');
+const { startPeriodiekeReservatiesExportMail } = require('./utils/reservatiesExportMail');
 const { versie, gewijzigd_op } = require('./versie');
 
 const app = express();
@@ -214,6 +216,14 @@ async function main() {
   // gewoon niets zolang DROPBOX_APP_KEY/_APP_SECRET/_REFRESH_TOKEN nog niet
   // ingesteld zijn bij Render.
   startPeriodiekeDropboxSync();
+  // Volledige databank-back-up om de 3 dagen naar Dropbox (zie
+  // utils/volledigeBackupSync.js/migratie 064) — bovenop de dagelijkse
+  // planning-back-up hierboven; doet niets zolang Dropbox niet ingesteld is.
+  startPeriodiekeVolledigeBackup();
+  // Wekelijkse veiligheidsmail naar alle admins met de eerstkomende
+  // reservaties (zie utils/reservatiesExportMail.js/migratie 064) — doet
+  // niets zolang de Microsoft 365-mailkoppeling niet ingesteld is.
+  startPeriodiekeReservatiesExportMail();
   app.listen(PORT, () => console.log(`Belair-boekingsplatform API draait op poort ${PORT}`));
 }
 
