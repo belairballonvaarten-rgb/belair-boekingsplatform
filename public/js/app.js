@@ -7398,6 +7398,20 @@ function statRenderBalkgrafiek(rijen, labelVeld) {
   }).join('');
 }
 
+// Jonas: "mag je alles weergeven, maar mss de eerste 8 weergeven, en dan met
+// een dropdown menu voor de volledige lijst te zien met hun aantallen" — de
+// balkgrafiek hierboven blijft de top 8, deze <details> (standaard
+// ingeklapt, zelfde patroon als bij Producten per categorie) toont de
+// volledige lijst met exacte aantallen.
+function statRenderGemeentesVolledig(rijen) {
+  const summary = document.querySelector('#stat-gemeentes-volledig-wrap summary');
+  if (summary) summary.textContent = `Volledige lijst (${rijen.length} gemeente${rijen.length === 1 ? '' : 's'})`;
+  const tbody = document.getElementById('stat-gemeentes-volledig-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = rijen.map((r) => `<tr><td>${statEscapeHtml(r.gemeente)}</td><td>${r.aantal}</td></tr>`).join('')
+    || '<tr><td colspan="2" class="leeg-bericht">Geen gegevens voor dit jaar.</td></tr>';
+}
+
 // Producten per categorie — per categorie een subkopje + dezelfde balkgrafiek
 // als voorheen voor "top producten", maar nu per categorie i.p.v. één
 // algemene top-8, en binnen de vrij gekozen periode (zie laadProductenPeriode).
@@ -7500,6 +7514,7 @@ async function laadStatistieken() {
   }
 
   document.getElementById('stat-grafiek-gemeentes').innerHTML = statRenderBalkgrafiek(data.topGemeentes, 'gemeente');
+  statRenderGemeentesVolledig(data.alleGemeentes || []);
 
   // Producten per categorie: standaard het volledige geselecteerde jaar, tenzij
   // Jonas via "Toepassen" al een eigen periode had gekozen (dan die behouden

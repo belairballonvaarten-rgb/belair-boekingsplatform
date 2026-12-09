@@ -22,16 +22,19 @@ const MAAND_NAMEN = [
 ];
 
 // Alle jaren waarvoor er zinvolle data bestaat (bevestigde boekingen,
-// geplande leverdatums, of een maand uit het vorige systeem — zie
+// aanmaakdatums van boekingen, of een maand uit het vorige systeem — zie
 // historische_maandstatistieken/migratie 050), zodat de jaar-selector geen
 // lege jaren aanbiedt — ook niet voor 2024/2025, toen dit platform nog niet
-// in gebruik was.
+// in gebruik was. Op AANMAAKDATUM i.p.v. leverdatum (zie berekenLivePerMaand
+// hieronder) — anders zou bv. 2027 al in de lijst staan zodra er een
+// boeking met een leverdatum in 2027 werd aangemaakt, terwijl er voor 2027
+// zelf nog niets "gebeurd" is.
 async function bepaalBeschikbareJaren() {
   const { rows } = await db.query(`
     SELECT DISTINCT EXTRACT(YEAR FROM jaar)::int AS jaar FROM (
       SELECT gewijzigd_op AS jaar FROM boeking_status_historiek WHERE naar_status = 'bevestigd'
       UNION ALL
-      SELECT gewenste_datum_start::timestamptz AS jaar FROM boekingen
+      SELECT aangemaakt_op AS jaar FROM boekingen
       UNION ALL
       SELECT maand::timestamptz AS jaar FROM historische_maandstatistieken
     ) x
@@ -58,15 +61,21 @@ async function berekenHistorischPerMaand(jaar) {
   return new Map(rows.map((r) => [r.maand, r]));
 }
 
-// Live boekingen per maand (o.b.v. de leverdatum, geweigerd uitgesloten) —
-// dezelfde tijdsbasis als de "Month"-kolom uit het vorige systeem. Dient ook
-// als signaal of er voor een bepaalde maand al ECHTE data in onze eigen
-// tabellen staat.
+// Live boekingen per maand o.b.v. de AANMAAKDATUM (wanneer de reservatie
+// zelf gebeurde), niet de leverdatum — op uitdrukkelijke vraag van Jonas:
+// anders stond bv. 2027 al met tientallen boekingen terwijl dat jaar nog
+// niet eens gestart was, puur omdat er al (in 2026) boekingen met een
+// leverdatum in 2027 waren aangemaakt. Dit bepaalt de jaartotalen/-tegels
+// (zie bepaalMaandBron/router.get('/') hieronder) — "Populairste gemeentes"
+// en "Producten per categorie" blijven bewust wél op de leverdatum draaien
+// (zie hun eigen commentaar): dat gaat over wat er in die periode effectief
+// geleverd/verhuurd wordt, een andere vraag dan "wanneer kwam de boeking
+// binnen". Geweigerde aanvragen tellen niet mee.
 async function berekenLivePerMaand(jaar) {
   const { rows } = await db.query(
     `
     SELECT
-      EXTRACT(MONTH FROM b.gewenste_datum_start)::int AS maand,
+      EXTRACT(MONTH FROM b.aangemaakt_op)::int AS maand,
       COUNT(*)::int AS aantal,
       COALESCE(SUM(bp_totaal.waarde), 0) AS waarde,
       COALESCE(SUM(bp_totaal.eenheden), 0) AS eenheden
@@ -76,7 +85,7 @@ async function berekenLivePerMaand(jaar) {
       FROM boeking_producten
       GROUP BY boeking_id
     ) bp_totaal ON bp_totaal.boeking_id = b.id
-    WHERE EXTRACT(YEAR FROM b.gewenste_datum_start) = $1 AND b.status = ANY($2)
+    WHERE EXTRACT(YEAR FROM b.aangemaakt_op) = $1 AND b.status = ANY($2)
     GROUP BY maand
     `,
     [jaar, GEPLANDE_STATUSSEN]
@@ -353,8 +362,11 @@ router.get('/', asyncHandler(async (req, res) => {
 
   // "Populairste gemeentes" en "aantallen per product" gaan over de effectief
   // geleverde/geplande boekingen van dat jaar (o.b.v. de leverdatum), maar niet
-  // over de geweigerde aanvragen — die zijn nooit doorgegaan.
-  const topGemeentes = await db.query(
+  // over de geweigerde aanvragen — die zijn nooit doorgegaan. Geen LIMIT meer:
+  // Jonas wil de volledige lijst kunnen inkijken (zie "alleGemeentes" hieronder
+  // en de uitklap-knop op het scherm zelf) — de balkgrafiek zelf toont er
+  // standaard nog altijd maar 8, zie statRenderBalkgrafiek in app.js.
+  const alleGemeentes = await db.query(
     `
     SELECT COALESCE(NULLIF(TRIM(k.gemeente), ''), '(onbekend)') AS gemeente, COUNT(*)::int AS aantal
     FROM boekingen b
@@ -362,7 +374,6 @@ router.get('/', asyncHandler(async (req, res) => {
     WHERE EXTRACT(YEAR FROM b.gewenste_datum_start) = $1 AND b.status = ANY($2)
     GROUP BY gemeente
     ORDER BY aantal DESC, gemeente ASC
-    LIMIT 8
     `,
     [jaar, GEPLANDE_STATUSSEN]
   );
@@ -404,7 +415,8 @@ router.get('/', asyncHandler(async (req, res) => {
     perMaand,
     perMaandVorigJaar,
     totaalBevestigd,
-    topGemeentes: topGemeentes.rows,
+    topGemeentes: alleGemeentes.rows.slice(0, 8),
+    alleGemeentes: alleGemeentes.rows,
     productVanaf,
     productTot,
     productenPerCategorie,
