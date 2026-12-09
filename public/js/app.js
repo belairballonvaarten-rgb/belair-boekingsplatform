@@ -3724,10 +3724,12 @@ function berekenDatumRange(bereik) {
       const eind = new Date(vandaag.getFullYear(), vandaag.getMonth() + 1, 0);
       return [naarISO(start), naarISO(eind)];
     }
-    case 'volgende-maand': {
-      const start = new Date(vandaag.getFullYear(), vandaag.getMonth() + 1, 1);
-      const eind = new Date(vandaag.getFullYear(), vandaag.getMonth() + 2, 0);
-      return [naarISO(start), naarISO(eind)];
+    // Jonas: "Komende maand" = vandaag en de komende 30 dagen (dus geen
+    // volledige kalendermaand, gewoon een vast venster van 31 dagen).
+    case 'komende-maand': {
+      const eind = new Date(vandaag);
+      eind.setDate(eind.getDate() + 30);
+      return [naarISO(vandaag), naarISO(eind)];
     }
     case 'vorige-maand': {
       const start = new Date(vandaag.getFullYear(), vandaag.getMonth() - 1, 1);
