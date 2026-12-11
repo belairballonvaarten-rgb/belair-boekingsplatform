@@ -61,56 +61,60 @@ function renderLijst(containerId, items, bouwHtml, leegTekst) {
   el.innerHTML = items.map(bouwHtml).join('');
 }
 
+// "Vandaag" staat voortaan altijd als zichzelf (ook leeg) — zie
+// scherm.html. Geen terugval meer naar de eerstkomende leveringen hier: dat
+// gebeurt nu in renderMorgenPaneel() hieronder.
 function renderDag(data) {
   document.getElementById('vandaag-datum').textContent = fmtDatumLang(data.vandaag.datum);
+  document.getElementById('lev-aantal').textContent = data.vandaag.leveringen.length;
+  document.getElementById('afh-aantal').textContent = data.vandaag.ophalingen.length;
+  renderLijst('lev-lijst', data.vandaag.leveringen, (i) => bouwDagItemHtml(i, 'levering'), 'Niets te doen');
+  renderLijst('afh-lijst', data.vandaag.ophalingen, (i) => bouwDagItemHtml(i, 'afhaling'), 'Niets te doen');
+}
 
-  // Jonas: als vandaag helemaal niets gepland is, splits de grote
-  // "Vandaag"-rij dan in een leeg "Vandaag"-vakje + de eerstkomende
-  // leveringen (ipv de normale Leveringen/Afhalingen-kolommen), zodat
-  // duidelijk is dat er niets is maar de eerstkomende leveringen wel
-  // prominent zichtbaar blijven. Zodra er op de dag zelf wel iets gepland
-  // staat, terug de normale configuratie.
-  const vandaagLeeg = data.vandaag.leveringen.length === 0 && data.vandaag.ophalingen.length === 0;
-  const kolommenNormaal = document.getElementById('dag-kolommen-normaal');
-  const kolommenLeeg = document.getElementById('dag-kolommen-leeg');
-  const paneelEerstkomendeKlein = document.getElementById('paneel-eerstkomende-klein');
-  if (kolommenNormaal) kolommenNormaal.hidden = vandaagLeeg;
-  if (kolommenLeeg) kolommenLeeg.hidden = !vandaagLeeg;
-  // Het kleine paneel in de zijbalk toont dezelfde info als de grote
-  // kolom hierboven zodra die actief is — dan niet dubbel tonen.
-  if (paneelEerstkomendeKlein) paneelEerstkomendeKlein.hidden = vandaagLeeg;
+// Jonas (9/12/2026): dit paneel toont "Morgen" zodra er morgen effectief
+// iets gepland staat (krijgt dan voorrang) — anders (morgen volledig leeg)
+// toont het in dezelfde plek de "Eerstkomende leveringen" (de eerste dingen
+// die ná morgen gepland staan, zie routes/scherm.js EERSTKOMENDE_SELECT),
+// i.p.v. de vorige opzet met 2 aparte, los van elkaar getoonde paneeltjes
+// die voor verwarring zorgden (bv. een "eerstkomende" op zondag naast een
+// "morgen" dat zaterdag eigenlijk al wél iets had).
+function renderMorgenPaneel(data) {
+  const morgenLeeg = data.morgen.leveringen.length === 0 && data.morgen.ophalingen.length === 0;
+  const titelEl = document.getElementById('morgen-titel-tekst');
+  const datumEl = document.getElementById('morgen-datum');
 
-  if (vandaagLeeg) {
-    renderEerstkomendeGroot(data.eerstkomende);
+  if (!morgenLeeg) {
+    titelEl.textContent = 'Morgen';
+    datumEl.textContent = fmtDatumLang(data.morgen.datum);
+    const morgenAlles = [
+      ...data.morgen.leveringen.map((i) => ({ ...i, soort: 'levering' })),
+      ...data.morgen.ophalingen.map((i) => ({ ...i, soort: 'afhaling' })),
+    ].sort((a, b) => {
+      const ta = a.soort === 'levering' ? a.leveringstijd : a.afhaaltijd;
+      const tb = b.soort === 'levering' ? b.leveringstijd : b.afhaaltijd;
+      return (ta || '').localeCompare(tb || '');
+    });
+    renderLijst('morgen-lijst', morgenAlles, (item) => {
+      const tijd = fmtTijd(item.soort === 'levering' ? item.leveringstijd : item.afhaaltijd);
+      const icoon = item.soort === 'levering' ? '📦' : '↩️';
+      return `<div class="morgen-item">${icoon} <strong>${tijd || '—'}</strong> — ${item.klant_naam} <span class="scherm-item-details">(${adresVan(item)})</span></div>`;
+    }, 'Niets gepland');
   } else {
-    document.getElementById('lev-aantal').textContent = data.vandaag.leveringen.length;
-    document.getElementById('afh-aantal').textContent = data.vandaag.ophalingen.length;
-    renderLijst('lev-lijst', data.vandaag.leveringen, (i) => bouwDagItemHtml(i, 'levering'), 'Niets te doen');
-    renderLijst('afh-lijst', data.vandaag.ophalingen, (i) => bouwDagItemHtml(i, 'afhaling'), 'Niets te doen');
+    titelEl.textContent = '📦 Eerstkomende leveringen';
+    datumEl.textContent = '';
+    renderEerstkomendeGegroepeerd('morgen-lijst', data.eerstkomende);
   }
-
-  document.getElementById('morgen-datum').textContent = fmtDatumLang(data.morgen.datum);
-  const morgenAlles = [
-    ...data.morgen.leveringen.map((i) => ({ ...i, soort: 'levering' })),
-    ...data.morgen.ophalingen.map((i) => ({ ...i, soort: 'afhaling' })),
-  ].sort((a, b) => {
-    const ta = a.soort === 'levering' ? a.leveringstijd : a.afhaaltijd;
-    const tb = b.soort === 'levering' ? b.leveringstijd : b.afhaaltijd;
-    return (ta || '').localeCompare(tb || '');
-  });
-  renderLijst('morgen-lijst', morgenAlles, (item) => {
-    const tijd = fmtTijd(item.soort === 'levering' ? item.leveringstijd : item.afhaaltijd);
-    const icoon = item.soort === 'levering' ? '📦' : '↩️';
-    return `<div class="morgen-item">${icoon} <strong>${tijd || '—'}</strong> — ${item.klant_naam} <span class="scherm-item-details">(${adresVan(item)})</span></div>`;
-  }, 'Niets gepland');
 }
 
 // Groepeert per datum (zelfde datum-header-stijl als de rest van het scherm)
-// — Jonas: "mss de eerst komende leveringen ook opzetten", bovenop Vandaag/
-// Morgen hierboven. De backend liet al lege tussenliggende dagen weg, dus
-// hier gewoon na elkaar tonen, per datum gegroepeerd.
-function renderEerstkomende(items) {
-  const el = document.getElementById('eerstkomende-lijst');
+// — Jonas: "mss de eerst komende leveringen ook opzetten". De backend liet
+// al lege tussenliggende dagen weg, dus hier gewoon na elkaar tonen, per
+// datum gegroepeerd. Herbruikbaar gemaakt (containerId als parameter) sinds
+// dit niet langer een eigen, apart paneel is, maar hergebruikt wordt door
+// renderMorgenPaneel() hierboven zodra "morgen" leeg is.
+function renderEerstkomendeGegroepeerd(containerId, items) {
+  const el = document.getElementById(containerId);
   if (!items.length) {
     el.innerHTML = '<p class="leeg">Niets gepland</p>';
     return;
@@ -125,49 +129,6 @@ function renderEerstkomende(items) {
     const tijd = fmtTijd(item.tijd);
     const icoon = item.soort === 'levering' ? '📦' : '↩️';
     stukken.push(`<div class="morgen-item${item.voltooid ? ' voltooid' : ''}">${icoon} <strong>${tijd || '—'}</strong> — ${item.klant_naam} <span class="scherm-item-details">(${adresVan(item)})</span></div>`);
-  });
-  el.innerHTML = stukken.join('');
-}
-
-// Dezelfde kaart-stijl als de normale Leveringen/Afhalingen-items
-// (.scherm-item), maar dan op basis van de "platte" eerstkomende-rij-vorm
-// (tijd/voltooid/voertuig al samengevoegd i.p.v. per leverings-/afhaalveld)
-// — gebruikt wanneer vandaag leeg is en deze lijst de grote "Vandaag"-kolom
-// vervangt (zie renderDag), zodat ze er even prominent uitzien.
-function bouwEerstkomendItemHtml(item) {
-  const tijd = fmtTijd(item.tijd);
-  const icoon = item.soort === 'levering' ? '📦' : '↩️';
-  const details = [item.producten_namen, adresVan(item), item.voertuig ? `Wagen: ${item.voertuig}` : null]
-    .filter(Boolean).join(' · ');
-  return `
-    <div class="scherm-item${item.voltooid ? ' voltooid' : ''}">
-      <div class="scherm-item-rij1">
-        <span class="scherm-item-tijd">${icoon} ${tijd || '—'}</span>
-        <span class="scherm-item-status">${item.voltooid ? '✓ Voltooid' : 'Nog te doen'}</span>
-      </div>
-      <div class="scherm-item-klant">${item.klant_naam}</div>
-      <div class="scherm-item-details">${details}</div>
-    </div>`;
-}
-
-// Grote variant van renderEerstkomende hieronder, voor de hoofdkolom i.p.v.
-// het compacte paneel in de zijbalk (zie renderDag: enkel zichtbaar/gevuld
-// als vandaag volledig leeg is).
-function renderEerstkomendeGroot(items) {
-  const el = document.getElementById('eerstkomende-lijst-groot');
-  if (!el) return;
-  if (!items.length) {
-    el.innerHTML = '<p class="leeg">Niets gepland</p>';
-    return;
-  }
-  let huidigeDatum = null;
-  const stukken = [];
-  items.forEach((item) => {
-    if (item.datum !== huidigeDatum) {
-      huidigeDatum = item.datum;
-      stukken.push(`<div class="eerstkomende-datumkop">${fmtDatumLang(huidigeDatum)}</div>`);
-    }
-    stukken.push(bouwEerstkomendItemHtml(item));
   });
   el.innerHTML = stukken.join('');
 }
@@ -226,22 +187,13 @@ async function renderKaart(data) {
     return;
   }
 
-  // Jonas: als vandaag leeg is (zie renderDag) toont de hoofdkolom de
-  // eerstkomende leveringen i.p.v. vandaag — dan moet de kaart ook die
-  // locaties tonen in plaats van (de lege) vandaag.
-  const vandaagLeeg = data.vandaag.leveringen.length === 0 && data.vandaag.ophalingen.length === 0;
+  // "Vandaag" toont voortaan altijd zichzelf (zie renderDag) — de kaart
+  // toont dus ook altijd gewoon de locaties van vandaag (leeg = geen
+  // leverings-/afhaalmarkers, enkel evt. het magazijn).
   const locaties = [
     ...(data.magazijn ? [{ ...data.magazijn, label: 'Belair-Fun (magazijn)', kleur: 'green' }] : []),
-    ...(vandaagLeeg
-      ? (data.eerstkomende || []).filter((b) => b.lat != null).map((b) => ({
-          ...b,
-          label: `${b.klant_naam} — ${b.soort === 'levering' ? 'levering' : 'afhaling'} (${fmtDatumLang(b.datum)})`,
-          kleur: b.soort === 'levering' ? 'blue' : 'orange',
-        }))
-      : [
-          ...data.vandaag.leveringen.filter((b) => b.lat != null).map((b) => ({ ...b, label: `${b.klant_naam} — levering`, kleur: 'blue' })),
-          ...data.vandaag.ophalingen.filter((b) => b.lat != null).map((b) => ({ ...b, label: `${b.klant_naam} — afhaling`, kleur: 'orange' })),
-        ]),
+    ...data.vandaag.leveringen.filter((b) => b.lat != null).map((b) => ({ ...b, label: `${b.klant_naam} — levering`, kleur: 'blue' })),
+    ...data.vandaag.ophalingen.filter((b) => b.lat != null).map((b) => ({ ...b, label: `${b.klant_naam} — afhaling`, kleur: 'orange' })),
   ];
 
   if (!locaties.length) {
@@ -283,7 +235,7 @@ async function ververs() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     renderDag(data);
-    renderEerstkomende(data.eerstkomende);
+    renderMorgenPaneel(data);
     renderAanvragenBadge(data.aanvragenAantal);
     renderNakijken(data.nakijken);
     renderTodos(data.todos);
