@@ -824,9 +824,13 @@ function renderDashboardKolom(container, items, type, opties = {}) {
   } else {
     // Bij een periode (meerdere dagen) groeperen we per dag, zodat het net zo
     // overzichtelijk blijft als de dagweergave — gewoon meerdere dagen na elkaar.
+    // Groeperen op dezelfde EFFECTIEVE dag als de kaart zelf toont (kaartDatum
+    // hierboven) — niet op de ruwe huurperiode-datum. Anders dook een boeking
+    // met een afwijkende leverdatum/afhaaldatum (⚡) toch nog onder de kop van
+    // de huurperiode-dag op i.p.v. de dag waarop ze echt gepland staat.
     const groepen = new Map();
     items.forEach((b) => {
-      const d = (b[datumVeld] || '').slice(0, 10);
+      const d = b[tijdVeld] ? new Date(b[tijdVeld]).toISOString().slice(0, 10) : (b[datumVeld] || '').slice(0, 10);
       if (!groepen.has(d)) groepen.set(d, []);
       groepen.get(d).push(b);
     });

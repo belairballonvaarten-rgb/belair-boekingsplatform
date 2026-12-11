@@ -18,6 +18,7 @@ const {
 // openstaande saldo kunnen tonen i.p.v. enkel de status (een status als
 // "Betaald (volledig)" garandeert niet dat het saldo ook echt op 0 staat).
 const { berekenPrijstabel } = require('../utils/prijstabel');
+const { EFFECTIEVE_BEREIK_SQL } = require('../utils/effectieveDatum');
 // Automatische koppeling met de website-beschikbaarheid (WordPress) — zie
 // utils/wordpressSync.js voor de uitleg. "Vuur-en-vergeet": nooit met await
 // aanroepen, mag de eigenlijke actie hieronder nooit blokkeren/laten falen.
@@ -409,14 +410,21 @@ function bouwBoekingenFilter(query) {
   // ÉÉN specifieke boeking terug te vinden, ongeacht of die in het verleden ligt
   // of buiten de actieve snelfilter valt (bv. "Alles" toont vanaf vandaag, maar
   // een klant opzoeken moet ook een oudere boeking nog kunnen tonen).
+  // Vanaf/tot filtert op de EFFECTIEVE periode (incl. een bewust afwijkende
+  // leverdatum/afhaaldatum, migratie 056), niet enkel de huurperiode — anders
+  // viel een boeking met zo'n afwijking uit een "Komende 7 dagen"-filter terwijl
+  // de kalendermarkering (zie /dagen-met-reservaties hieronder, zelfde
+  // EFFECTIEVE_BEREIK_SQL) de dag wél als bezet toonde. b.gewenste_datum_start/
+  // einde blijven wel gewoon bestaan (en blijven bepalend voor facturatie) —
+  // enkel dit filter kijkt naar het ruimere effectieve bereik.
   const heeftZoekterm = zoek && zoek.trim();
   if (vanaf && !heeftZoekterm) {
     params.push(vanaf);
-    condities.push(`b.gewenste_datum_einde >= $${params.length}`);
+    condities.push(`${EFFECTIEVE_BEREIK_SQL.einde} >= $${params.length}`);
   }
   if (tot && !heeftZoekterm) {
     params.push(tot);
-    condities.push(`b.gewenste_datum_start <= $${params.length}`);
+    condities.push(`${EFFECTIEVE_BEREIK_SQL.start} <= $${params.length}`);
   }
   if (klant_id) {
     params.push(klant_id);
@@ -625,13 +633,13 @@ router.get('/dagen-met-reservaties', asyncHandler(async (req, res) => {
   // kalender terwijl het wel degelijk bezet is. Zie ook de uitleg bij
   // checkBeschikbaarheid()/berekenResterendeAantallen() in utils/beschikbaarheid.js.
   const { rows } = await db.query(
-    `SELECT to_char(LEAST(b.gewenste_datum_start, COALESCE(l.leveringstijd::date, b.gewenste_datum_start)), 'YYYY-MM-DD') AS start,
-            to_char(GREATEST(b.gewenste_datum_einde, COALESCE(l.afhaaltijd::date, b.gewenste_datum_einde)), 'YYYY-MM-DD') AS einde
+    `SELECT to_char(${EFFECTIEVE_BEREIK_SQL.start}, 'YYYY-MM-DD') AS start,
+            to_char(${EFFECTIEVE_BEREIK_SQL.einde}, 'YYYY-MM-DD') AS einde
      FROM boekingen b
      LEFT JOIN leveringen l ON l.boeking_id = b.id
      WHERE b.status NOT IN ('geweigerd', 'nieuw', 'in_behandeling')
-       AND LEAST(b.gewenste_datum_start, COALESCE(l.leveringstijd::date, b.gewenste_datum_start)) <= (date_trunc('month', $1::date) + interval '1 month - 1 day')::date
-       AND GREATEST(b.gewenste_datum_einde, COALESCE(l.afhaaltijd::date, b.gewenste_datum_einde)) >= date_trunc('month', $1::date)::date`,
+       AND ${EFFECTIEVE_BEREIK_SQL.start} <= (date_trunc('month', $1::date) + interval '1 month - 1 day')::date
+       AND ${EFFECTIEVE_BEREIK_SQL.einde} >= date_trunc('month', $1::date)::date`,
     [vanaf]
   );
 
