@@ -3923,6 +3923,25 @@ document.querySelectorAll('#snelfilters button').forEach((btn) => {
   document.getElementById('filter-tot').value = standaardTot;
 }
 
+// "Filters resetten": alles terug naar de standaardweergave in één klik —
+// status/product op "Alle", geen zoekterm, geen openstaand-saldo-vinkje, geen
+// kalenderselectie, geen "laatste nieuwe"-sortering, en de periode terug op
+// "Alles" (vanaf vandaag) — zelfde stappen als een klik op die snelfilterknop.
+document.getElementById('btn-filter-reset').addEventListener('click', () => {
+  wisBoekingenKalenderSelectie();
+  document.getElementById('filter-status').value = '';
+  document.getElementById('filter-product').value = '';
+  document.getElementById('filter-open-saldo').checked = false;
+  document.getElementById('filter-zoek').value = '';
+  const [resetVanaf, resetTot] = berekenDatumRange('alles');
+  document.getElementById('filter-vanaf').value = resetVanaf;
+  document.getElementById('filter-tot').value = resetTot;
+  document.querySelectorAll('#snelfilters button').forEach((b) => b.classList.toggle('actief', b.dataset.range === 'alles'));
+  boekingenSorteringLaatsteNieuwe = false;
+  document.getElementById('btn-laatste-nieuwe').classList.remove('actief');
+  laadBoekingenOverzicht();
+});
+
 // ============================================================
 // BOEKING DETAIL (volledige pagina)
 // ============================================================
