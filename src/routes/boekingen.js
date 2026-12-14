@@ -1010,7 +1010,7 @@ router.put('/:id', asyncHandler(async (req, res) => {
 // ook de gekozen optie zelf kan hier achteraf gewisseld worden (optie_keuze_id,
 // null om de optie weer weg te halen).
 router.put('/:id/producten/:regelId', asyncHandler(async (req, res) => {
-  const { prijs, aantal, optie_keuze_id } = req.body;
+  const { prijs, aantal, optie_keuze_id, reset_automatisch } = req.body;
   const updates = [];
   const params = [];
 
@@ -1028,15 +1028,52 @@ router.put('/:id/producten/:regelId', asyncHandler(async (req, res) => {
   // magOverboekenNaBevestiging/apiMetOverboekenRetry in app.js, die deze route
   // al via dossierProductToevoegen aanroepen en dus meteen van deze fix
   // profiteren, zonder dat de frontend zelf iets hoeft te wijzigen).
+  // p.prijs/p.weekendprijs (het HUIDIGE producttarief) hier ook mee opzoeken —
+  // nodig voor reset_automatisch hieronder (de automatische dagprijs/
+  // weekendprijs-formule gaat altijd uit van het actuele producttarief, niet
+  // van wat ooit manueel op deze regel werd ingevuld).
   const { rows: regelRows } = await db.query(
     `SELECT bp.product_id, bp.prijs, bp.optie_meerkost,
-            b.gewenste_datum_start, b.gewenste_datum_einde
-     FROM boeking_producten bp JOIN boekingen b ON b.id = bp.boeking_id
+            b.gewenste_datum_start, b.gewenste_datum_einde,
+            p.prijs AS product_dagprijs, p.weekendprijs AS product_weekendprijs
+     FROM boeking_producten bp
+     JOIN boekingen b ON b.id = bp.boeking_id
+     JOIN producten p ON p.id = bp.product_id
      WHERE bp.id = $1 AND bp.boeking_id = $2`,
     [req.params.regelId, req.params.id]
   );
   if (!regelRows[0]) return res.status(404).json({ fout: 'Productregel niet gevonden' });
   const regel = regelRows[0];
+
+  // "Terug naar automatisch" (zie het 🔒-icoon + knop bij een manueel
+  // ingestelde regel in de Prijstabel, app.js): de prijs_handmatig-markering
+  // opheffen EN de prijs meteen herberekenen volgens de gewone dagprijs/
+  // weekendprijs-formule voor de HUIDIGE periode van de boeking — zodat een
+  // latere periodewijziging deze regel weer gewoon meeneemt (zie de
+  // "prijs_handmatig"-check bij PUT /:id hierboven). Een eigen, op zich
+  // staande actie, niet te combineren met een aantal/prijs/optie-wijziging in
+  // dezelfde aanroep.
+  if (reset_automatisch) {
+    const aantalDagenNu = berekenAantalDagen(regel.gewenste_datum_start, regel.gewenste_datum_einde);
+    const automatischePrijs = berekenMeerdaagsePrijs(
+      { prijs: regel.product_dagprijs, weekendprijs: regel.product_weekendprijs },
+      aantalDagenNu
+    ) + (Number(regel.optie_meerkost) || 0);
+    const { rows: resetRows } = await db.query(
+      `UPDATE boeking_producten SET prijs = $1, prijs_handmatig = false WHERE id = $2 AND boeking_id = $3 RETURNING *`,
+      [automatischePrijs, req.params.regelId, req.params.id]
+    );
+    if (!resetRows[0]) return res.status(404).json({ fout: 'Productregel niet gevonden' });
+    const { rows: producten } = await db.query(
+      `SELECT bp.*, p.naam AS product_naam, p.afbeeldingen AS product_afbeeldingen, p.categorieen AS product_categorieen FROM boeking_producten bp
+       JOIN producten p ON p.id = bp.product_id WHERE bp.boeking_id = $1`,
+      [req.params.id]
+    );
+    const prijstabel = await berekenPrijstabel(req.params.id);
+    plandWebsiteSync();
+    plantAutoSync('producten-gewijzigd');
+    return res.json({ producten, prijstabel });
+  }
 
   if (aantal !== undefined) {
     // exclBoekingId = deze boeking zelf: haar eigen huidige gebruik (incl. het

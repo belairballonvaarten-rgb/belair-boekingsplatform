@@ -785,6 +785,11 @@ details.paneel .paneel-inhoud > h4:first-child { margin-top: 0; }
    .product-aantal-invoer). */
 .prijstabel-rij input.prijstabel-aantal-invoer { width: 3.2rem; text-align: center; }
 .prijstabel-prijs-invoer-wrap button.btn-product-verwijderen { flex-shrink: 0; }
+/* 🔒-badge + "↺ Automatisch"-knop bij een manueel ingestelde productregel-prijs
+   (prijs_handmatig) — compact naast de productnaam, niet naast het prijsveld
+   zelf, zodat meteen duidelijk is WELKE regel vergrendeld staat. */
+.prijstabel-handmatig-badge { cursor: help; }
+.prijstabel-productregel .btn-prijs-automatisch { font-size: 0.78rem; margin-left: 0.3rem; white-space: nowrap; }
 .prijstabel-saldo { font-weight: 700; }
 .prijstabel-saldo span:last-child { color: #b5390a; }
 .prijstabel-saldo.voldaan span:last-child { color: #1a7a3c; }

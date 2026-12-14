@@ -4068,7 +4068,16 @@ async function openDetail(boekingId) {
         const aantalHtml = magAantalAanpassen
           ? ` × <input type="number" min="1" class="product-aantal-invoer prijstabel-aantal-invoer" data-id="${pr.id}" value="${pr.aantal}" title="Aantal" />`
           : (pr.aantal > 1 ? ` × ${pr.aantal}` : '');
-        return `<div class="prijstabel-rij prijstabel-productregel"><span>${pr.product_naam}${optieLabel}${aantalHtml}</span><span class="prijstabel-prijs-invoer-wrap">€<input type="number" step="0.01" min="0" class="product-prijs-invoer" data-id="${pr.id}" data-aantal="${pr.aantal}" value="${totaal.toFixed(2)}" title="Totaalprijs voor deze regel — hier manueel bij te sturen" /><button type="button" class="linkbtn gevaar btn-product-verwijderen" data-id="${pr.id}" title="Product verwijderen">✕</button></span></div>`;
+        // 🔒 bij een manueel ingestelde prijs (prijs_handmatig, migratie 061) —
+        // zo'n regel wordt bewust NIET meer automatisch herberekend bij een
+        // latere periodewijziging (zie PUT /:id in boekingen.js), maar dat was
+        // tot nu toe nergens in de Prijstabel zelf te zien. "↺ Automatisch"
+        // zet 'm terug op de gewone dagprijs/weekendprijs-formule voor de
+        // huidige periode (zie reset_automatisch, zelfde route hierboven).
+        const handmatigHtml = pr.prijs_handmatig
+          ? ` <span class="prijstabel-handmatig-badge" title="Manueel ingestelde prijs — wordt NIET automatisch aangepast bij een latere periodewijziging">🔒</span><button type="button" class="linkbtn btn-prijs-automatisch" data-id="${pr.id}" title="Terug naar de automatische dagprijs/weekendprijs-formule voor de huidige periode">↺ Automatisch</button>`
+          : '';
+        return `<div class="prijstabel-rij prijstabel-productregel"><span>${pr.product_naam}${optieLabel}${aantalHtml}${handmatigHtml}</span><span class="prijstabel-prijs-invoer-wrap">€<input type="number" step="0.01" min="0" class="product-prijs-invoer" data-id="${pr.id}" data-aantal="${pr.aantal}" value="${totaal.toFixed(2)}" title="Totaalprijs voor deze regel — hier manueel bij te sturen" /><button type="button" class="linkbtn gevaar btn-product-verwijderen" data-id="${pr.id}" title="Product verwijderen">✕</button></span></div>`;
       }).join('')
     : '<div class="prijstabel-rij prijstabel-sub"><span>Geen producten</span><span></span></div>';
 
@@ -4969,6 +4978,26 @@ ${omschrijving}`)) return;
       const aantal = aantalVeld ? (parseInt(aantalVeld.value, 10) || 1) : (Number(el.dataset.aantal) || 1);
       const totaal = el.value !== '' ? parseFloat(el.value) : 0;
       slaProductEenheidsprijsOp(el.dataset.id, totaal / aantal);
+    });
+  });
+
+  // "↺ Automatisch" bij een vergrendelde (🔒 prijs_handmatig) regel: terug
+  // naar de gewone dagprijs/weekendprijs-formule voor de huidige periode, en
+  // deze regel weer meenemen bij een volgende periodewijziging (zie
+  // reset_automatisch, zelfde route als slaProductEenheidsprijsOp hierboven).
+  inhoud.querySelectorAll('.btn-prijs-automatisch').forEach((el) => {
+    el.addEventListener('click', async () => {
+      try {
+        await api(`/api/boekingen/${boekingId}/producten/${el.dataset.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ reset_automatisch: true }),
+        });
+        toonToast('Prijs terug op automatisch gezet');
+        await openDetail(boekingId);
+        laadBoekingenOverzicht();
+      } catch (err) {
+        document.getElementById('product-toevoegen-fout').textContent = `Kon niet terugzetten: ${err.message}`;
+      }
     });
   });
 
