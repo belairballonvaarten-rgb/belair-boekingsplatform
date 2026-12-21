@@ -563,7 +563,31 @@ async function laadDashboard() {
 
   renderDashboardKolom(leveringenEl, bereikModus ? data.leveringen : dashboardSorteerOpVolgorde(data.leveringen, 'levering'), 'levering', { bereikModus });
   renderDashboardKolom(ophalingenEl, bereikModus ? data.ophalingen : dashboardSorteerOpVolgorde(data.ophalingen, 'afhaling'), 'afhaling', { bereikModus });
+  dashboardRenderAchterstallig('levering', data.leveringenAchterstallig || []);
+  dashboardRenderAchterstallig('afhaling', data.ophalingenAchterstallig || []);
   dashboardRenderKaart(data);
+}
+
+// "Niet geleverd?"/"Niet afgehaald?"-blok (zie haalOnvoltooidVerleden in
+// routes/dashboard.js): boekingen waarvan de effectieve dag al voorbij is
+// maar die nog niet voltooid gemarkeerd staan — gemeld door Jonas: zo'n
+// boeking verdween voorheen gewoon van het Dashboard zodra haar dag voorbij
+// was, zonder enige melding. Blok blijft standaard verborgen (hidden) en
+// toont zich enkel als er effectief iets achterstallig is — dus geen extra
+// rommel op een normale dag. Hergebruikt dezelfde kaart (renderDashboardKolom,
+// bereikModus: true zodat elke kaart haar eigen datum als kop toont — deze
+// items kunnen van verschillende dagen zijn) met dezelfde ✅-voltooid-toggle
+// en "Dossier →"-knop die er al op staan, dus "afmelden als toch afgehaald"
+// en "herplannen" (via een afwijkende datum in het dossier) werken hier
+// meteen mee, zonder aparte knoppen te moeten bouwen.
+function dashboardRenderAchterstallig(type, items) {
+  const blokId = type === 'levering' ? 'dashboard-leveringen-achterstallig-blok' : 'dashboard-ophalingen-achterstallig-blok';
+  const lijstId = type === 'levering' ? 'dashboard-leveringen-achterstallig-lijst' : 'dashboard-ophalingen-achterstallig-lijst';
+  const aantalId = type === 'levering' ? 'dash-aantal-leveringen-achterstallig' : 'dash-aantal-ophalingen-achterstallig';
+  document.getElementById(blokId).hidden = !items.length;
+  if (!items.length) return;
+  document.getElementById(aantalId).textContent = `(${items.length})`;
+  renderDashboardKolom(document.getElementById(lijstId), items, type, { bereikModus: true });
 }
 
 // Verschuift Jonas op de Planning-pagina de volgorde van een route (slepen,

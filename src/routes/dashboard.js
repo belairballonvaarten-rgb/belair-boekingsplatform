@@ -169,6 +169,29 @@ async function haalKolom(soort, datum) {
   return { type: 'eerstvolgende', datum: volgendeDatum, items: volgendeItems };
 }
 
+// "Niet afgehaald/geleverd?" — boekingen waarvan de effectieve dag al voorbij
+// is (t.o.v. de ECHTE huidige datum, los van welke dag/periode Jonas net op
+// het Dashboard bekijkt), maar die nog niet als voltooid (levering_voltooid/
+// afhaling_voltooid) gemarkeerd staan. Zonder dit verdwijnt zo'n boeking
+// stilletjes van het Dashboard zodra haar dag voorbij is — haalKolom()
+// hierboven toont immers enkel de exact gekozen dag (of de eerstvolgende met
+// iets erop, nooit een gemiste dag erTUSSENin). Gemeld door Jonas: een
+// afhaling die niet uitgevoerd/bevestigd was in de leveringen-app, was de dag
+// nadien gewoon nergens meer te zien op het Dashboard. CURRENT_DATE (het
+// huidige datum van de databank zelf, geen aparte parameter) i.p.v. de
+// gekozen `datum`/`vanaf`/`tot` van de rest van deze route — dit moet altijd
+// om de ECHTE achterstand gaan, ongeacht welke dag/periode er net bekeken wordt.
+async function haalOnvoltooidVerleden(soort) {
+  const effDatum = EFFECTIEVE_DATUM[soort];
+  const voltooidKolom = soort === 'levering' ? 'l.levering_voltooid' : 'l.afhaling_voltooid';
+  const { rows } = await db.query(
+    `${DASHBOARD_SELECT} AND ${effDatum} < CURRENT_DATE AND COALESCE(${voltooidKolom}, false) = false
+     ORDER BY ${effDatum} DESC, k.naam`,
+    [GEPLANDE_STATUSSEN]
+  );
+  return { items: rows };
+}
+
 // Voor een gekozen periode (i.p.v. één dag) — de snelfilters boven de kaart
 // (Deze week / Vorige week / Vorige maand / Aangepast). Geen "eerstvolgende"-
 // terugval hier: een expliciet gekozen periode die leeg is, is gewoon leeg.
@@ -186,6 +209,18 @@ router.get('/', asyncHandler(async (req, res) => {
   const isoRegex = /^\d{4}-\d{2}-\d{2}$/;
   const vanaf = isoRegex.test(req.query.vanaf || '') ? req.query.vanaf : null;
   const tot = isoRegex.test(req.query.tot || '') ? req.query.tot : null;
+
+  // "Niet geleverd?"/"Niet afgehaald?" (zie haalOnvoltooidVerleden hierboven)
+  // — onafhankelijk van welke dag/periode hieronder bekeken wordt, dus altijd
+  // mee opgehaald, in beide takken (bereik en losse dag) van deze route.
+  const [leveringAchterstallig, afhalingAchterstallig] = await Promise.all([
+    haalOnvoltooidVerleden('levering'),
+    haalOnvoltooidVerleden('afhaling'),
+  ]);
+  await Promise.all([
+    zorgVoorSaldo(leveringAchterstallig.items), zorgVoorSaldo(afhalingAchterstallig.items),
+    zorgVoorZekerAfhalen(afhalingAchterstallig.items),
+  ]);
 
   if (vanaf && tot) {
     const [levering, afhaling, magazijn] = await Promise.all([
@@ -205,6 +240,8 @@ router.get('/', asyncHandler(async (req, res) => {
       leveringenType: 'bereik',
       ophalingen: afhaling.items,
       ophalingenType: 'bereik',
+      leveringenAchterstallig: leveringAchterstallig.items,
+      ophalingenAchterstallig: afhalingAchterstallig.items,
       magazijn: magazijn ? { adres: ONS_MAGAZIJN_ADRES, ...magazijn } : null,
       googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || null,
     });
@@ -234,6 +271,8 @@ router.get('/', asyncHandler(async (req, res) => {
     ophalingen: afhaling.items,
     ophalingenType: afhaling.type,
     ophalingenDatum: afhaling.datum,
+    leveringenAchterstallig: leveringAchterstallig.items,
+    ophalingenAchterstallig: afhalingAchterstallig.items,
     magazijn: magazijn ? { adres: ONS_MAGAZIJN_ADRES, ...magazijn } : null,
     googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || null,
   });

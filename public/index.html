@@ -146,10 +146,20 @@
       <div id="dashboard-map" class="dashboard-map" hidden></div>
       <div class="dashboard-kolommen">
         <div class="dashboard-kolom">
+          <div id="dashboard-leveringen-achterstallig-blok" class="dashboard-achterstallig-blok" hidden>
+            <h3>⚠️ Niet geleverd? <span id="dash-aantal-leveringen-achterstallig" class="stat-categorie-totaal"></span></h3>
+            <p class="uitleg">Effectieve leverdag is al voorbij, maar nog niet als geleverd gemarkeerd — hier nog afmelden (✅) als het toch gebeurd is, of open het dossier om een nieuwe datum in te stellen.</p>
+            <div id="dashboard-leveringen-achterstallig-lijst" class="dashboard-kaarten"></div>
+          </div>
           <h3><span id="dash-titel-leveringen">📦 Te leveren</span> <span id="dash-aantal-leveringen" class="stat-categorie-totaal"></span></h3>
           <div id="dashboard-leveringen-lijst" class="dashboard-kaarten"></div>
         </div>
         <div class="dashboard-kolom">
+          <div id="dashboard-ophalingen-achterstallig-blok" class="dashboard-achterstallig-blok" hidden>
+            <h3>⚠️ Niet afgehaald? <span id="dash-aantal-ophalingen-achterstallig" class="stat-categorie-totaal"></span></h3>
+            <p class="uitleg">Effectieve afhaaldag is al voorbij, maar nog niet als afgehaald gemarkeerd — hier nog afmelden (✅) als het toch gebeurd is, of open het dossier om een nieuwe datum in te stellen.</p>
+            <div id="dashboard-ophalingen-achterstallig-lijst" class="dashboard-kaarten"></div>
+          </div>
           <h3><span id="dash-titel-ophalingen">🔙 Af te halen</span> <span id="dash-aantal-ophalingen" class="stat-categorie-totaal"></span></h3>
           <div id="dashboard-ophalingen-lijst" class="dashboard-kaarten"></div>
         </div>

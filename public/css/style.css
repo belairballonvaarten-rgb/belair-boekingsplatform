@@ -1041,6 +1041,14 @@ button.secundair { border: 1px solid var(--blauw); color: var(--blauw); backgrou
    netjes de titel te laten inkrimpen/afknippen. */
 .dashboard-kolom { min-width: 0; }
 .dashboard-kolom h3 { display: flex; align-items: center; gap: 0.4rem; }
+/* "Niet geleverd?"/"Niet afgehaald?"-blok — opvallend oranje omkaderd zodat
+   het meteen opvalt tussen de gewone (witte) kaarten, maar bewust geen rood
+   (dat staat al voor een echte overboeking, zie .beschikbaarheid-fout) — dit
+   is een aandachtspunt, geen harde fout. */
+.dashboard-achterstallig-blok { border: 1px solid #e8a33d; background: #fdf6ec; border-radius: 8px; padding: 0.5rem 0.7rem; margin-bottom: 0.8rem; }
+.dashboard-achterstallig-blok h3 { color: #8a5a00; margin: 0 0 0.2rem; }
+.dashboard-achterstallig-blok .uitleg { margin: 0 0 0.5rem; }
+.dashboard-achterstallig-blok .dashboard-kaarten { max-height: 40vh; }
 /* Compacte kaarten: op een drukke dag zijn dit er 20+, dus elke kaart moet
    klein blijven (2 dunne regels i.p.v. 5), en de kolom scrollt zelf intern
    zodat de pagina niet torenhoog wordt. */
