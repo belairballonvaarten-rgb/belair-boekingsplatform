@@ -4,6 +4,7 @@ const { vereistIngelogd } = require('../middleware/auth');
 const { checkBeschikbaarheid, berekenResterendeAantallen } = require('../utils/beschikbaarheid');
 const { berekenAfstandKm, berekenTransportkost } = require('../utils/afstand');
 const { berekenAantalDagen, berekenMeerdaagsePrijs } = require('../utils/prijzen');
+const { berekenTijdstipUitVoorkeur } = require('../utils/tijdstip');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { verstuurMail, isGeconfigureerd: mailIsGeconfigureerd } = require('../utils/mailer');
 const { vulTemplateIn, bouwTemplateContext, tekenMailOmslag, fmtDatumNl } = require('../utils/mailTemplates');
@@ -79,14 +80,12 @@ async function haalOptieKeuzeOp(dbClient, productId, optieKeuzeId) {
   return rows[0];
 }
 
-// Zelfde patroon als TIJDSTIP_HHMM_PATROON in public/js/app.js: een concreet
-// gekozen kwartiertijdstip (bv. "10:00"), in tegenstelling tot "Geen
-// voorkeur" (leeg) of het vaste gratis tijdsblok ("Tussen 07:00 en 12:00 uur
-// (GRATIS)"). Enkel in dat geval is er één duidelijk tijdstip om meteen als
-// leveringstijd/afhaaltijd in de leveringen-tabel te zetten (wat Dashboard/
-// Planning effectief tonen) — bij een tijdsblok of "geen voorkeur" blijft
-// dat veld leeg, net als voorheen.
-const TIJDSTIP_HHMM_PATROON = /^([01]\d|2[0-3]):(00|15|30|45)$/;
+// berekenTijdstipUitVoorkeur() (src/utils/tijdstip.js) herkent zowel een
+// letterlijk kwartiertijdstip (bv. "10:00") als een tijdsvak (bv. "Tussen
+// 09:00 en 11:00 uur") — in dat laatste geval wordt het MIDDEN van het vak
+// gebruikt als leveringstijd/afhaaltijd (wat Dashboard/Planning effectief
+// tonen). Enkel bij "Geen voorkeur"/lege/onherkende tekst blijft dat veld
+// leeg, net als voorheen.
 
 // Let op: deze route moet vóór '/:id' staan
 router.post('/beschikbaarheid-check', asyncHandler(async (req, res) => {
@@ -969,12 +968,10 @@ router.put('/:id', asyncHandler(async (req, res) => {
       [req.params.id]
     );
     const { datum_start, datum_einde } = datumRows[0];
-    const nieuweLeveringstijd = TIJDSTIP_HHMM_PATROON.test(rows[0].voorkeur_tijdstip_levering || '')
-      ? `${datum_start} ${rows[0].voorkeur_tijdstip_levering}`
-      : null;
-    const nieuweAfhaaltijd = TIJDSTIP_HHMM_PATROON.test(rows[0].voorkeur_tijdstip_afhaling || '')
-      ? `${datum_einde} ${rows[0].voorkeur_tijdstip_afhaling}`
-      : null;
+    const nieuweLeveringstijdHHMM = berekenTijdstipUitVoorkeur(rows[0].voorkeur_tijdstip_levering);
+    const nieuweAfhaaltijdHHMM = berekenTijdstipUitVoorkeur(rows[0].voorkeur_tijdstip_afhaling);
+    const nieuweLeveringstijd = nieuweLeveringstijdHHMM ? `${datum_start} ${nieuweLeveringstijdHHMM}` : null;
+    const nieuweAfhaaltijd = nieuweAfhaaltijdHHMM ? `${datum_einde} ${nieuweAfhaaltijdHHMM}` : null;
     // leverdatum_afwijkend/afhaaldatum_afwijkend (migratie 056): als Jonas voor
     // deze boeking bewust een afwijkende leverdatum/afhaaldatum instelde (bv.
     // plaatsing al een dag vroeger om logistieke redenen, zie
@@ -1460,12 +1457,10 @@ router.post('/', asyncHandler(async (req, res) => {
     // gebruiken (gewenste_datum_start/datumEinde hierboven), NIET
     // boeking.gewenste_datum_start/-einde — dat laatste komt terug uit de
     // databank als een JS Date-object, dat hier fout zou samengeplakt worden.
-    const leveringstijd = TIJDSTIP_HHMM_PATROON.test(voorkeur_tijdstip_levering || '')
-      ? `${gewenste_datum_start} ${voorkeur_tijdstip_levering}`
-      : null;
-    const afhaaltijd = TIJDSTIP_HHMM_PATROON.test(voorkeur_tijdstip_afhaling || '')
-      ? `${datumEinde} ${voorkeur_tijdstip_afhaling}`
-      : null;
+    const leveringstijdHHMM = berekenTijdstipUitVoorkeur(voorkeur_tijdstip_levering);
+    const afhaaltijdHHMM = berekenTijdstipUitVoorkeur(voorkeur_tijdstip_afhaling);
+    const leveringstijd = leveringstijdHHMM ? `${gewenste_datum_start} ${leveringstijdHHMM}` : null;
+    const afhaaltijd = afhaaltijdHHMM ? `${datumEinde} ${afhaaltijdHHMM}` : null;
     await client.query(
       `INSERT INTO leveringen (boeking_id, leveringstijd, afhaaltijd) VALUES ($1, $2, $3)
        ON CONFLICT (boeking_id) DO NOTHING`,

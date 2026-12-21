@@ -336,6 +336,26 @@ async function verwerkInzending(ruweData) {
         );
       }
     }
+    // Meteen ook een leveringen-record aanmaken, net als bij een manuele
+    // boeking (zie routes/boekingen.js): zonder dit bleef leveringstijd/
+    // afhaaltijd ALTIJD leeg voor een rechtstreeks via het webformulier
+    // binnengekomen boeking (er werd hier voorheen helemaal geen
+    // leveringen-rij aangemaakt), waardoor Dashboard/Planning/de
+    // leveringen-app terugvielen op een vaste, misleidende standaardwaarde
+    // (08:00 bij levering, 20:00 bij afhaling) i.p.v. de effectief gekozen
+    // voorkeur (exact tijdstip, of het midden van een gekozen tijdsvak —
+    // zie berekenTijdstipUitVoorkeur()).
+    const leveringstijdHHMM = berekenTijdstipUitVoorkeur(voorkeur_tijdstip_levering);
+    const afhaaltijdHHMM = berekenTijdstipUitVoorkeur(voorkeur_tijdstip_afhaling);
+    const leveringstijd = leveringstijdHHMM ? `${gewenste_datum_start} ${leveringstijdHHMM}` : null;
+    const afhaaltijd = afhaaltijdHHMM ? `${gewenste_datum_einde} ${afhaaltijdHHMM}` : null;
+    if (leveringstijd || afhaaltijd) {
+      await client.query(
+        `INSERT INTO leveringen (boeking_id, leveringstijd, afhaaltijd) VALUES ($1, $2, $3)
+         ON CONFLICT (boeking_id) DO NOTHING`,
+        [boekingId, leveringstijd, afhaaltijd]
+      );
+    }
     await client.query(
       'INSERT INTO boeking_status_historiek (boeking_id, van_status, naar_status) VALUES ($1, NULL, $2)',
       [boekingId, 'nieuw']
