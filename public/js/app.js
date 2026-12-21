@@ -3854,6 +3854,33 @@ function berekenDatumRange(bereik) {
       eind.setDate(eind.getDate() + 6);
       return [naarISO(vandaag), naarISO(eind)];
     }
+    // Zelfde opzet als "komende-7-dagen" hierboven, maar dan 30 dagen (dus
+    // vandaag + de volgende 29 dagen = 30 dagen in totaal) — bewust een eigen
+    // key i.p.v. "komende-maand" hieronder te hergebruiken: die laatste is al
+    // in gebruik op Dashboard/Planning als vandaag + 30 dagen (31 dagen in
+    // totaal, een ietwat ander venster) en blijft daar ongewijzigd.
+    case 'komende-30-dagen': {
+      const eind = new Date(vandaag);
+      eind.setDate(eind.getDate() + 29);
+      return [naarISO(vandaag), naarISO(eind)];
+    }
+    // "Vorige 7/30 dagen" — op vraag van Jonas altijd MET vandaag erbij (dus
+    // geen "de 7/30 dagen vóór vandaag, vandaag niet meegerekend"): vandaag
+    // min 6 (resp. 29) dagen t.e.m. vandaag zelf, 7 (resp. 30) dagen in
+    // totaal — het spiegelbeeld van "komende-7-dagen"/"komende-30-dagen"
+    // hierboven, niet dezelfde bereik-grootte als het bestaande "vorige-week"/
+    // "vorige-maand" hieronder (die zijn volledige kalenderweek/-maand, geen
+    // rollend venster van N dagen).
+    case 'vorige-7-dagen': {
+      const start = new Date(vandaag);
+      start.setDate(start.getDate() - 6);
+      return [naarISO(start), naarISO(vandaag)];
+    }
+    case 'vorige-30-dagen': {
+      const start = new Date(vandaag);
+      start.setDate(start.getDate() - 29);
+      return [naarISO(start), naarISO(vandaag)];
+    }
     case 'vorige-week': {
       const dagVanWeek = (vandaag.getDay() + 6) % 7; // 0 = maandag
       const start = new Date(vandaag);
