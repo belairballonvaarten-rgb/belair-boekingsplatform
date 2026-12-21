@@ -150,8 +150,44 @@ async function maakFactuur(klantId, regels, notitie) {
 // terugval. Lukt geen van de paden, dan krijgt Jonas een duidelijke
 // foutmelding i.p.v. een verkeerd document.
 const BETAALVERZOEK_PADEN = ['/paymentrequests', '/payment_requests', '/payment-requests'];
+// BEVESTIGD via EenvoudigFactureren's eigen hulp-artikel over API-betaalverzoeken
+// (help.eenvoudigfactureren.be, "API - Betaalverzoeken"): het eindpunt is wel
+// degelijk '/paymentrequests' (het eerste pad hierboven) — de HTTP-methode
+// (POST) staat er zelf niet letterlijk, maar wordt sterk gesuggereerd door een
+// verwante paginatitel ("API Gegevens creëren (POST)"). De 2 overige paden
+// blijven als onschadelijke terugval staan, voor het geval dit toch zou
+// wijzigen.
 
-async function maakBetaalverzoek(klantId, regels, notitie) {
+// Een geldige Belgische gestructureerde mededeling (OGM/VCS) genereren:
+// 10-cijferige basis + 2 controlecijfers (basis mod 97, of 97 zelf als de
+// rest 0 is — mod97 kent per conventie geen controlegetal "00"). BEVESTIGD
+// via hetzelfde hulp-artikel dat EenvoudigFactureren dit exact veld/formaat
+// verwacht ('structured_message', 12 cijfers, geen opmaak, laatste 2 cijfers
+// = controlegetal) — niet zelf live getest tegen een echte account, zie de
+// bovenstaande opmerking over dit bestand in het algemeen.
+function berekenMod97Controlegetal(basis10) {
+  const rest = Number(BigInt(basis10) % 97n);
+  return rest === 0 ? 97 : rest;
+}
+
+// Haalt-en-verhoogt ATOMISCH de volgende 10-cijferige basis op uit
+// platform_instellingen (migratie 067) — zodat 2 gelijktijdige
+// betaalverzoeken (bv. 2 browsertabs) nooit dezelfde mededeling krijgen.
+// Retourneert zowel de kale 12-cijferige string (voor het API-veld zelf) als
+// de leesbare +++xxx/xxxx/xxxxx+++-vorm (om in het dossier te tonen).
+async function genereerGestructureerdeMededeling(db) {
+  const { rows } = await db.query(
+    `UPDATE platform_instellingen SET volgend_mededeling_nummer = volgend_mededeling_nummer + 1
+     RETURNING volgend_mededeling_nummer - 1 AS gebruikte_basis`
+  );
+  const basis10 = String(rows[0].gebruikte_basis).padStart(10, '0');
+  const controlegetal = String(berekenMod97Controlegetal(basis10)).padStart(2, '0');
+  const ruw = `${basis10}${controlegetal}`;
+  const weergave = `+++${ruw.slice(0, 3)}/${ruw.slice(3, 7)}/${ruw.slice(7, 12)}+++`;
+  return { ruw, weergave };
+}
+
+async function maakBetaalverzoek(klantId, regels, notitie, structuredMessage) {
   const payload = {
     client_id: Number.isFinite(Number(klantId)) ? Number(klantId) : klantId,
     items: regels.map((r) => ({
@@ -162,6 +198,11 @@ async function maakBetaalverzoek(klantId, regels, notitie) {
       tax_rate: 21,
     })),
     note: notitie || undefined,
+    // Zie genereerGestructureerdeMededeling() hierboven — als string
+    // meegeven (niet als getal) om de voorloopnullen van de 10-cijferige
+    // basis te bewaren; "type: number" in hun documentatie lijkt vooral te
+    // zeggen "enkel cijfers, geen +++ of /", niet noodzakelijk een JS-number.
+    structured_message: structuredMessage || undefined,
   };
   let laatsteFout = null;
   for (const pad of BETAALVERZOEK_PADEN) {
@@ -235,4 +276,4 @@ async function maakOfferte(klantId, regels, notitie) {
   throw fout;
 }
 
-module.exports = { isGeconfigureerd, zorgVoorKlant, maakFactuur, maakBetaalverzoek, maakOfferte };
+module.exports = { isGeconfigureerd, zorgVoorKlant, maakFactuur, maakBetaalverzoek, maakOfferte, genereerGestructureerdeMededeling };

@@ -4340,6 +4340,7 @@ async function openDetail(boekingId) {
             <button type="button" class="linkbtn btn-ef" data-boeking-id="${b.id}" data-soort="betaalverzoek">💳 Betaalverzoek aanmaken</button>
             <button type="button" class="linkbtn btn-ef" data-boeking-id="${b.id}" data-soort="offerte">📄 Offerte aanmaken</button>
             ${b.eenvoudigfactureren_laatste_url ? `<a href="${b.eenvoudigfactureren_laatste_url}" target="_blank" rel="noopener" class="uitleg">Laatst aangemaakte document ↗</a>` : ''}
+            ${b.laatste_gestructureerde_mededeling ? `<p class="uitleg" title="Automatisch gegenereerd bij het laatste betaalverzoek — mod97, zie utils/eenvoudigFactureren.js">Mededeling: <strong>${b.laatste_gestructureerde_mededeling}</strong></p>` : ''}
             <p id="ef-resultaat" class="melding" hidden></p>
           </div>
         </div>

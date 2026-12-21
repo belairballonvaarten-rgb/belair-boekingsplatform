@@ -13,6 +13,7 @@ const {
   maakFactuur: efMaakFactuur,
   maakBetaalverzoek: efMaakBetaalverzoek,
   maakOfferte: efMaakOfferte,
+  genereerGestructureerdeMededeling: efGenereerGestructureerdeMededeling,
 } = require('../utils/eenvoudigFactureren');
 // Verhuisd naar utils/prijstabel.js zodat ook Dashboard/klantdetail het echte
 // openstaande saldo kunnen tonen i.p.v. enkel de status (een status als
@@ -362,8 +363,14 @@ router.post('/:id/eenvoudigfactureren', asyncHandler(async (req, res) => {
     // krijgt. De koppeling blijft intern bewaard via de communicatie-notitie
     // en eenvoudigfactureren_laatste_url hieronder.
     const EF_LABEL = { factuur: 'Factuur', betaalverzoek: 'Betaalverzoek', offerte: 'Offerte' };
+    // Enkel bij een betaalverzoek zelf een gestructureerde mededeling
+    // genereren en meesturen (op vraag van Jonas) — niet bij een factuur of
+    // offerte: een factuur krijgt via de boekhouding typisch al een eigen,
+    // officiële nummering/mededeling, en bij een offerte is er nog niets om
+    // te betalen.
+    const mededeling = soort === 'betaalverzoek' ? await efGenereerGestructureerdeMededeling(db) : null;
     const resultaat = soort === 'betaalverzoek'
-      ? await efMaakBetaalverzoek(klantId, regels)
+      ? await efMaakBetaalverzoek(klantId, regels, undefined, mededeling.ruw)
       : soort === 'offerte'
         ? await efMaakOfferte(klantId, regels)
         : await efMaakFactuur(klantId, regels);
@@ -371,12 +378,19 @@ router.post('/:id/eenvoudigfactureren', asyncHandler(async (req, res) => {
     if (resultaat.url) {
       await db.query('UPDATE boekingen SET eenvoudigfactureren_laatste_url = $1 WHERE id = $2', [resultaat.url, req.params.id]);
     }
+    if (mededeling) {
+      await db.query('UPDATE boekingen SET laatste_gestructureerde_mededeling = $1 WHERE id = $2', [mededeling.weergave, req.params.id]);
+    }
     await db.query(
       `INSERT INTO communicatie (boeking_id, type, richting, onderwerp, inhoud) VALUES ($1, 'notitie', 'intern', $2, $3)`,
-      [req.params.id, `${EF_LABEL[soort]} aangemaakt in EenvoudigFactureren`, resultaat.url || `id: ${resultaat.id || '?'}`]
+      [
+        req.params.id,
+        `${EF_LABEL[soort]} aangemaakt in EenvoudigFactureren`,
+        [resultaat.url || `id: ${resultaat.id || '?'}`, mededeling ? `mededeling: ${mededeling.weergave}` : null].filter(Boolean).join(' — '),
+      ]
     );
 
-    res.json({ url: resultaat.url, id: resultaat.id, viaFallback: !!resultaat.viaFallback });
+    res.json({ url: resultaat.url, id: resultaat.id, viaFallback: !!resultaat.viaFallback, gestructureerde_mededeling: mededeling ? mededeling.weergave : null });
   } catch (err) {
     res.status(502).json({ fout: err.message });
   }
