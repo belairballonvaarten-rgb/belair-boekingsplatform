@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const { vereistIngelogd } = require('../middleware/auth');
 const { asyncHandler } = require('../utils/asyncHandler');
+const { berekenTijdstipUitVoorkeur } = require('../utils/tijdstip');
 
 const router = express.Router();
 
