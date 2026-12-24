@@ -4,6 +4,7 @@ const db = require('../db');
 const { vereistIngelogd } = require('../middleware/auth');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { berekenTijdstipUitVoorkeur } = require('../utils/tijdstip');
+const { berekenAantalDagen, berekenMeerdaagsePrijs } = require('../utils/prijzen');
 
 const router = express.Router();
 
@@ -322,10 +323,17 @@ async function verwerkInzending(ruweData) {
     for (const regel of productRegels) {
       if (regel.productId) {
         // Herkend product: gewoon een normale regel, zoals bij elke manuele boeking.
-        const { rows: productRows } = await client.query('SELECT prijs FROM producten WHERE id = $1', [regel.productId]);
+        const { rows: productRows } = await client.query('SELECT prijs, weekendprijs FROM producten WHERE id = $1', [regel.productId]);
+        // Zelfde automatische dagprijs/weekendprijs-formule als bij een manueel
+        // toegevoegde productregel (zie POST /:id/producten in boekingen.js) —
+        // zonder dit werd een rechtstreekse website-inzending voor een periode
+        // van meerdere dagen altijd met de losse dagprijs geboekt i.p.v. de
+        // correcte (hogere) meerdaagse prijs.
+        const aantalDagenRegel = berekenAantalDagen(gewenste_datum_start, gewenste_datum_einde);
+        const prijsRegel = productRows[0] ? berekenMeerdaagsePrijs(productRows[0], aantalDagenRegel) : 0;
         await client.query(
           'INSERT INTO boeking_producten (boeking_id, product_id, aantal, prijs) VALUES ($1, $2, $3, $4)',
-          [boekingId, regel.productId, regel.aantal, productRows[0]?.prijs || 0]
+          [boekingId, regel.productId, regel.aantal, prijsRegel]
         );
       } else {
         // Niet herkend: een placeholder-regel (prijs 0, nog zelf te bepalen)
